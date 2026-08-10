@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Error - VerifiedBPO</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('navbar') %>
+
+    <section class="section">
+        <div class="container">
+            <div style="text-align: center; padding: 60px 16px;">
+                <div style="font-size: 64px; margin-bottom: 16px;">❌</div>
+                <h1 style="font-size: 28px; font-weight: 700; color: #111827; margin-bottom: 8px;">Error</h1>
+                <p style="color: #6B7280; margin-bottom: 24px; font-size: 16px;"><%= message %></p>
+                <a href="/" class="btn btn-primary">← Go Home</a>
+            </div>
+        </div>
+    </section>
+
+    <%- include('footer') %>
+</body>
+</html>

@@ -1,0 +1,20 @@
+{
+  "name": "verifiedbpo-pro",
+  "version": "3.0.0",
+  "description": "India's #1 BPO Job Portal - Strategic Professional Edition",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "keywords": ["bpo", "jobs", "india", "call-center", "direct-hr"],
+  "author": "VerifiedBPO",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.18.2",
+    "ejs": "^3.1.8",
+    "dotenv": "^16.0.3",
+    "firebase": "^9.22.0",
+    "express-session": "^1.17.3"
+  }
+}

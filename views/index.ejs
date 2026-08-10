@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VerifiedBPO - Direct HR BPO Jobs in India | Trusted Job Portal</title>
+    <meta name="description" content="India's #1 trusted BPO job portal. Find verified BPO jobs with direct HR contact. 100% free, zero scams. Call center, non-voice, work from home jobs available now.">
+    <meta name="keywords" content="BPO jobs, call center jobs, direct HR, verified jobs, Mumbai jobs, work from home, night shift, job portal India">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('navbar') %>
+
+    <main>
+        <section class="hero">
+            <div class="container">
+                <h1>Find Direct HR - BPO Jobs - 100% Free</h1>
+                <p>Trusted job portal with direct HR contact. No intermediaries, no scams, verified opportunities.</p>
+                <div class="search-container">
+                    <input type="text" class="search-input" id="searchInput" placeholder="Search job title or location...">
+                    <button class="search-btn" onclick="search()">Search</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="filters">
+            <div class="filters-grid">
+                <div class="filter-group">
+                    <label>Job Type</label>
+                    <select id="voiceType" onchange="applyFilter()">
+                        <option value="">All Types</option>
+                        <option value="voice">Voice</option>
+                        <option value="non-voice">Non-Voice</option>
+                        <option value="semi-voice">Semi-Voice</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Work Mode</label>
+                    <select id="workMode" onchange="applyFilter()">
+                        <option value="">All Modes</option>
+                        <option value="wfh">Work from Home</option>
+                        <option value="onsite">On-Site</option>
+                        <option value="hybrid">Hybrid</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Shift</label>
+                    <select id="shiftType" onchange="applyFilter()">
+                        <option value="">All Shifts</option>
+                        <option value="day">Day Shift</option>
+                        <option value="night">Night Shift</option>
+                        <option value="rotational">Rotational</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Company</label>
+                    <select id="company" onchange="applyFilter()">
+                        <option value="">All Companies</option>
+                        <% companies.forEach(c => { %>
+                            <option value="<%= c %>"><%= c %></option>
+                        <% }) %>
+                    </select>
+                </div>
+            </div>
+        </section>
+
+        <section class="section">
+            <div class="container">
+                <div class="section-title">
+                    <h2>Latest BPO Jobs</h2>
+                    <p>Verified opportunities with direct HR contact • <strong><%= jobs.length %> active jobs</strong></p>
+                </div>
+
+                <% if (jobs.length > 0) { %>
+                    <div class="jobs-grid">
+                        <% jobs.forEach(job => { %>
+                            <div class="job-card">
+                                <div class="job-header">
+                                    <div class="job-title"><%= job.jobRole %></div>
+                                    <div class="job-company"><%= job.companyName %></div>
+                                </div>
+
+                                <div class="job-badges">
+                                    <span class="badge"><%= job.voiceType %></span>
+                                    <span class="badge"><%= job.workMode %></span>
+                                    <span class="badge"><%= job.shiftType %></span>
+                                </div>
+
+                                <div class="job-meta">
+                                    <div class="meta-item">📍 <%= job.workLocation %></div>
+                                    <div class="meta-item">💰 <%= job.package %></div>
+                                    <div class="meta-item">👤 <%= job.experience %></div>
+                                </div>
+
+                                <div class="job-actions">
+                                    <a href="/job/<%= job.id %>" class="btn btn-secondary">Details</a>
+                                    <a href="/job/<%= job.id %>" class="btn btn-primary">Contact HR</a>
+                                </div>
+                            </div>
+                        <% }) %>
+                    </div>
+                <% } else { %>
+                    <div class="no-jobs">
+                        <div class="no-jobs-icon">🔍</div>
+                        <h3>No jobs found</h3>
+                        <p>Check back soon or adjust filters</p>
+                    </div>
+                <% } %>
+
+                <div style="text-align: center; margin-top: 24px;">
+                    <a href="/jobs" class="btn btn-primary">View All Jobs →</a>
+                </div>
+            </div>
+        </section>
+
+        <section class="section" style="background: #F9FAFB;">
+            <div class="container">
+                <div class="section-title">
+                    <h2>Career Tips & Insights</h2>
+                    <p>Learn from BPO industry experts</p>
+                </div>
+                <div class="blog-grid">
+                    <div class="blog-card">
+                        <div class="blog-image">📚</div>
+                        <div class="blog-content">
+                            <span class="blog-category">Career</span>
+                            <div class="blog-title">BPO Jobs: Voice vs Non-Voice</div>
+                            <div class="blog-excerpt">Understand salary, work culture, and career growth in both segments.</div>
+                            <a href="/blog" class="blog-link">Read More →</a>
+                        </div>
+                    </div>
+                    <div class="blog-card">
+                        <div class="blog-image">💼</div>
+                        <div class="blog-content">
+                            <span class="blog-category">Interview</span>
+                            <div class="blog-title">Ace Your BPO Interview</div>
+                            <div class="blog-excerpt">Common questions, tips, and strategies to land the job.</div>
+                            <a href="/blog" class="blog-link">Read More →</a>
+                        </div>
+                    </div>
+                    <div class="blog-card">
+                        <div class="blog-image">🎯</div>
+                        <div class="blog-content">
+                            <span class="blog-category">Trends</span>
+                            <div class="blog-title">Future of BPO in India</div>
+                            <div class="blog-excerpt">2024 trends, growth opportunities, and career paths.</div>
+                            <a href="/blog" class="blog-link">Read More →</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <%- include('footer') %>
+
+    <script>
+        function search() {
+            const query = document.getElementById('searchInput').value;
+            if (query) window.location.href = '/jobs?search=' + encodeURIComponent(query);
+        }
+        function applyFilter() {
+            const v = document.getElementById('voiceType').value;
+            const m = document.getElementById('workMode').value;
+            const s = document.getElementById('shiftType').value;
+            const c = document.getElementById('company').value;
+            let url = '/jobs?';
+            if (v) url += 'voiceType=' + v + '&';
+            if (m) url += 'workMode=' + m + '&';
+            if (s) url += 'shiftType=' + s + '&';
+            if (c) url += 'company=' + c;
+            window.location.href = url;
+        }
+        document.getElementById('searchInput').addEventListener('keypress', e => {
+            if (e.key === 'Enter') search();
+        });
+    </script>
+</body>
+</html>

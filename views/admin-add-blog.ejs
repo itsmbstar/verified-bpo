@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Write Blog Post - Admin</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('navbar') %>
+
+    <section class="section">
+        <div class="container" style="max-width: 600px;">
+            <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 24px;">Write Blog Post</h1>
+
+            <form id="blogForm" style="background: #F9FAFB; padding: 24px; border-radius: 6px;">
+                <div class="form-group">
+                    <label>Title *</label>
+                    <input type="text" name="title" required placeholder="Blog post title">
+                </div>
+
+                <div class="form-group">
+                    <label>Category</label>
+                    <select name="category">
+                        <option value="Career">Career</option>
+                        <option value="Salary">Salary</option>
+                        <option value="Interview">Interview</option>
+                        <option value="Tips">Tips</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>Content *</label>
+                    <textarea name="content" required placeholder="Write your post..." rows="10"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Excerpt</label>
+                    <textarea name="excerpt" placeholder="Brief summary..." rows="3"></textarea>
+                </div>
+
+                <hr style="margin: 20px 0; border: none; border-top: 1px solid #E5E7EB;">
+                <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 16px;">🔍 SEO Details</h2>
+
+                <div class="form-group">
+                    <label>SEO Title</label>
+                    <input type="text" name="seoTitle" placeholder="Title for search engines">
+                </div>
+
+                <div class="form-group">
+                    <label>Meta Description</label>
+                    <textarea name="seoDescription" placeholder="Description for Google" rows="2"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Keywords</label>
+                    <input type="text" name="seoKeywords" placeholder="keyword1, keyword2">
+                </div>
+
+                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">Publish Post</button>
+            </form>
+        </div>
+    </section>
+
+    <%- include('footer') %>
+
+    <script>
+        document.getElementById('blogForm').addEventListener('submit', async e => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.target));
+            const res = await fetch('/api/admin/blog', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+            const result = await res.json();
+            alert(result.message);
+            if (result.success) window.location.href = '/admin/blog';
+        });
+    </script>
+</body>
+</html>

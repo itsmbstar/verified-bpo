@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= post.seoTitle || post.title %> - VerifiedBPO</title>
+    <meta name="description" content="<%= post.seoDescription || post.excerpt %>">
+    <meta name="keywords" content="<%= post.seoKeywords || '' %>">
+    
+    <!-- Open Graph -->
+    <meta property="og:title" content="<%= post.seoTitle || post.title %>">
+    <meta property="og:description" content="<%= post.seoDescription || post.excerpt %>">
+    <meta property="og:type" content="article">
+    <meta property="og:url" content="https://verifiedbpo.in/blog/<%= post.slug %>">
+    
+    <!-- Twitter Card -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="<%= post.seoTitle || post.title %>">
+    <meta name="twitter:description" content="<%= post.seoDescription || post.excerpt %>">
+    
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('navbar.ejs') %>
+
+    <div class="container">
+        <div class="blog-post-container">
+            <!-- Back to Blog -->
+            <div class="blog-back">
+                <a href="/blog">← Back to Blog</a>
+            </div>
+
+            <!-- Blog Header -->
+            <div class="blog-post-header">
+                <div class="blog-category"><%= post.category || 'General' %></div>
+                <h1><%= post.title %></h1>
+                <div class="blog-meta">
+                    <span>📅 <%= new Date(post.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' }) %></span>
+                    <span>👁️ <%= post.views || 0 %> views</span>
+                </div>
+            </div>
+
+            <!-- ✅ FIX: Render content as HTML (NOT escaped) -->
+            <div class="blog-post-content">
+                <%- post.content %>
+            </div>
+
+            <!-- Blog Footer -->
+            <div class="blog-post-footer">
+                <hr>
+                <div class="blog-share">
+                    <p>📤 Share this article:</p>
+                    <div class="share-buttons">
+                        <a href="https://twitter.com/intent/tweet?text=<%= encodeURIComponent(post.title) %>&url=https://verifiedbpo.in/blog/<%= post.slug %>" target="_blank" class="btn btn-sm btn-primary">🐦 Twitter</a>
+                        <a href="https://www.linkedin.com/sharing/share-offsite/?url=https://verifiedbpo.in/blog/<%= post.slug %>" target="_blank" class="btn btn-sm btn-primary">💼 LinkedIn</a>
+                        <a href="https://www.facebook.com/sharer/sharer.php?u=https://verifiedbpo.in/blog/<%= post.slug %>" target="_blank" class="btn btn-sm btn-primary">📘 Facebook</a>
+                        <a href="https://wa.me/?text=<%= encodeURIComponent(post.title + ' - https://verifiedbpo.in/blog/' + post.slug) %>" target="_blank" class="btn btn-sm btn-success">💬 WhatsApp</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <%- include('footer.ejs') %>
+
+    <style>
+        .blog-post-container {
+            max-width: 800px;
+            margin: 40px auto;
+            padding: 0 20px;
+        }
+
+        .blog-back {
+            margin-bottom: 20px;
+        }
+
+        .blog-back a {
+            color: var(--primary);
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .blog-back a:hover {
+            color: var(--secondary);
+        }
+
+        .blog-post-header {
+            margin-bottom: 30px;
+        }
+
+        .blog-category {
+            display: inline-block;
+            background: var(--secondary);
+            color: white;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+
+        .blog-post-header h1 {
+            color: var(--primary);
+            font-size: 36px;
+            margin: 10px 0;
+        }
+
+        .blog-meta {
+            color: #999;
+            font-size: 14px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        /* ✅ Blog Content Styles - Makes HTML look good */
+        .blog-post-content {
+            font-size: 16px;
+            line-height: 1.8;
+            color: #333;
+        }
+
+        .blog-post-content h1 {
+            color: var(--primary);
+            font-size: 32px;
+            margin: 30px 0 15px;
+        }
+
+        .blog-post-content h2 {
+            color: var(--primary);
+            font-size: 26px;
+            margin: 25px 0 15px;
+            padding-bottom: 8px;
+            border-bottom: 2px solid #eee;
+        }
+
+        .blog-post-content h3 {
+            color: var(--primary);
+            font-size: 20px;
+            margin: 20px 0 10px;
+        }
+
+        .blog-post-content h4 {
+            color: var(--primary);
+            font-size: 18px;
+            margin: 15px 0 10px;
+        }
+
+        .blog-post-content p {
+            margin: 15px 0;
+            line-height: 1.8;
+        }
+
+        .blog-post-content ul,
+        .blog-post-content ol {
+            margin: 15px 0;
+            padding-left: 25px;
+        }
+
+        .blog-post-content li {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+
+        .blog-post-content strong {
+            color: var(--primary);
+        }
+
+        .blog-post-content hr {
+            border: none;
+            border-top: 2px solid #eee;
+            margin: 30px 0;
+        }
+
+        .blog-post-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            font-size: 14px;
+        }
+
+        .blog-post-content table th,
+        .blog-post-content table td {
+            padding: 12px;
+            text-align: left;
+            border: 1px solid #ddd;
+        }
+
+        .blog-post-content table th {
+            background: var(--primary);
+            color: white;
+        }
+
+        .blog-post-content table tr:nth-child(even) {
+            background: #f9f9f9;
+        }
+
+        .blog-post-content table tr:hover {
+            background: #f1f1f1;
+        }
+
+        .blog-post-content a {
+            color: var(--secondary);
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        .blog-post-content a:hover {
+            text-decoration: underline;
+        }
+
+        .blog-post-content blockquote {
+            background: #f9f9f9;
+            border-left: 4px solid var(--secondary);
+            padding: 15px 20px;
+            margin: 20px 0;
+            border-radius: 0 5px 5px 0;
+        }
+
+        .blog-post-content img {
+            max-width: 100%;
+            height: auto;
+            border-radius: 8px;
+            margin: 20px 0;
+        }
+
+        .blog-post-footer {
+            margin-top: 40px;
+        }
+
+        .blog-share {
+            margin: 20px 0;
+        }
+
+        .share-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+
+        .share-buttons .btn {
+            font-size: 12px;
+            padding: 8px 16px;
+        }
+
+        .btn-success {
+            background: #25D366;
+            color: white;
+        }
+
+        .btn-success:hover {
+            background: #1da851;
+        }
+
+        @media (max-width: 768px) {
+            .blog-post-header h1 {
+                font-size: 28px;
+            }
+            
+            .blog-post-content h1 {
+                font-size: 26px;
+            }
+            
+            .blog-post-content h2 {
+                font-size: 22px;
+            }
+            
+            .blog-post-content h3 {
+                font-size: 18px;
+            }
+            
+            .share-buttons {
+                flex-direction: column;
+            }
+            
+            .share-buttons .btn {
+                width: 100%;
+                text-align: center;
+            }
+        }
+    </style>
+</body>
+</html>

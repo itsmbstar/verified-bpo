@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Blog - Admin</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('navbar') %>
+
+    <main>
+        <section class="section">
+            <div class="container">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+                    <h1 style="font-size: 24px; font-weight: 700;">Manage Blog (<%= posts.length %>)</h1>
+                    <a href="/admin/blog/add" class="btn btn-primary">+ Write Post</a>
+                </div>
+
+                <% if (posts.length > 0) { %>
+                    <div style="overflow-x: auto;">
+                        <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+                            <thead>
+                                <tr style="background: #F3F4F6; border-bottom: 2px solid #D1D5DB;">
+                                    <th style="padding: 12px; text-align: left; font-weight: 600;">Title</th>
+                                    <th style="padding: 12px; text-align: left; font-weight: 600;">Category</th>
+                                    <th style="padding: 12px; text-align: left; font-weight: 600;">Views</th>
+                                    <th style="padding: 12px; text-align: center; font-weight: 600;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <% posts.forEach(post => { %>
+                                    <tr style="border-bottom: 1px solid #E5E7EB;">
+                                        <td style="padding: 12px;"><strong><%= post.title %></strong></td>
+                                        <td style="padding: 12px; color: #6B7280;"><%= post.category %></td>
+                                        <td style="padding: 12px; color: #0066CC; font-weight: 600;"><%= post.views || 0 %></td>
+                                        <td style="padding: 12px; text-align: center;">
+                                            <a href="/admin/blog/edit/<%= post.id %>" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">Edit</a>
+                                            <button onclick="deletePost('<%= post.id %>')" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px; background: #FEE2E2; color: #991B1B;">Delete</button>
+                                        </td>
+                                    </tr>
+                                <% }) %>
+                            </tbody>
+                        </table>
+                    </div>
+                <% } else { %>
+                    <div style="text-align: center; padding: 40px; color: #6B7280;">
+                        <p>No blog posts yet. <a href="/admin/blog/add" style="color: #0066CC; font-weight: 600;">Write first post</a></p>
+                    </div>
+                <% } %>
+            </div>
+        </section>
+    </main>
+
+    <%- include('footer') %>
+
+    <script>
+        function deletePost(id) {
+            if (confirm('Delete this post?')) {
+                fetch('/api/admin/blog/' + id, { method: 'DELETE' })
+                    .then(r => r.json())
+                    .then(d => {
+                        alert(d.message);
+                        location.reload();
+                    });
+            }
+        }
+    </script>
+</body>
+</html>

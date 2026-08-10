@@ -1,0 +1,512 @@
+<%- include('head', { 
+    title: `${job.jobRole} at ${job.companyName} - Apply Now | VerifiedBPO`,
+    metaDescription: `${job.jobRole} at ${job.companyName}. ${job.package ? '₹' + job.package : 'Competitive salary'}, ${job.workLocation}. Direct HR contact available. Apply now!`,
+    metaKeywords: `${job.jobRole}, ${job.companyName}, BPO jobs, ${job.workLocation}, voice jobs, call center jobs`,
+    jobPostingSchema: jobPostingSchema,
+    canonicalUrl: `https://verified-bpo.onrender.com/job/${job.id}`,
+    ogTitle: `${job.jobRole} at ${job.companyName} - Apply Now`,
+    ogDescription: `${job.jobRole} at ${job.companyName}. ${job.package ? '₹' + job.package : 'Competitive salary'}, ${job.workLocation}. Direct HR contact available.`
+}) %>
+
+<%- include('navbar') %>
+
+<div class="container">
+    <!-- Breadcrumb -->
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="/">Home</a> &gt;
+        <a href="/jobs">Jobs</a> &gt;
+        <span><%= job.companyName %></span> &gt;
+        <span><%= job.jobRole %></span>
+    </nav>
+
+    <!-- Main Job Detail -->
+    <div class="job-detail-wrapper">
+        <!-- Header -->
+        <div class="job-detail-header">
+            <div>
+                <h1><%= job.jobRole %></h1>
+                <p class="company-name"><%= job.companyName %></p>
+                <div class="job-badges">
+                    <span class="badge badge-voice"><%= job.voiceType || 'N/A' %></span>
+                    <span class="badge badge-shift"><%= job.shiftType || 'N/A' %></span>
+                    <span class="badge badge-mode"><%= job.workMode || 'N/A' %></span>
+                    <% if (job.international) { %><span class="badge badge-intl">🌍 International</span><% } %>
+                </div>
+            </div>
+            <div class="job-actions-top">
+                <button class="btn btn-secondary" onclick="shareJob()">📤 Share</button>
+            </div>
+        </div>
+
+        <!-- Quick Info Cards -->
+        <div class="job-quick-info">
+            <div class="info-card">
+                <span class="info-label">📍 Location</span>
+                <span class="info-value"><%= job.workLocation %></span>
+            </div>
+            <div class="info-card">
+                <span class="info-label">💼 Type</span>
+                <span class="info-value"><%= job.jobType || 'Full-Time' %></span>
+            </div>
+            <div class="info-card">
+                <span class="info-label">📚 Experience</span>
+                <span class="info-value"><%= job.experience || 'Fresher' %></span>
+            </div>
+            <div class="info-card">
+                <span class="info-label">💰 Package</span>
+                <span class="info-value"><%= job.package ? '₹' + job.package : 'Competitive' %></span>
+            </div>
+        </div>
+
+        <!-- Main Content + Sidebar -->
+        <div class="job-detail-grid">
+            <!-- Left Column: Description & Requirements -->
+            <div class="job-detail-main">
+                <section class="detail-section">
+                    <h2>Job Description</h2>
+                    <p><%= job.description %></p>
+                </section>
+
+                <section class="detail-section">
+                    <h2>Requirements</h2>
+                    <p><strong>Qualification:</strong> <%= job.qualification || 'N/A' %></p>
+                    <p><strong>Skills Required:</strong> <%= job.skills || 'N/A' %></p>
+                </section>
+
+                <!-- ✅ HR Contact – Secure Buttons -->
+                <section class="detail-section hr-section">
+                    <h3>📞 Contact HR Directly</h3>
+                    <p class="hr-note">Your contact details will be shared with HR when you use the buttons below.</p>
+                    
+                    <div class="hr-contact-grid">
+                        <!-- Phone – hidden behind button -->
+                        <% if (job.hrNumber) { %>
+                        <div class="hr-contact-item">
+                            <div class="hr-contact-icon">📞</div>
+                            <div class="hr-contact-info">
+                                <p class="hr-contact-label">Phone</p>
+                                <button class="hr-contact-btn btn-phone" onclick="callHR('<%= job.hrNumber %>')">
+                                    📞 Call HR
+                                </button>
+                            </div>
+                        </div>
+                        <% } %>
+
+                        <!-- WhatsApp -->
+                        <% if (job.hrWhatsapp) { 
+                            const whatsappMsg = `Hi, I found your number on VerifiedBPO.in and I'm interested in the ${job.jobRole} position at ${job.companyName}. Here is my resume.`;
+                            const whatsappUrl = `https://wa.me/${job.hrWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
+                        %>
+                        <div class="hr-contact-item">
+                            <div class="hr-contact-icon">💬</div>
+                            <div class="hr-contact-info">
+                                <p class="hr-contact-label">WhatsApp</p>
+                                <a href="<%= whatsappUrl %>" target="_blank" class="hr-contact-btn btn-whatsapp">
+                                    💬 Message on WhatsApp
+                                </a>
+                            </div>
+                        </div>
+                        <% } %>
+
+                        <!-- Email – hidden behind button -->
+                        <% if (job.hrEmail) { 
+                            const emailSubject = `Application for ${job.jobRole} position at ${job.companyName}`;
+                            const emailBody = `Hi, I found your contact on VerifiedBPO.in and I'm interested in the ${job.jobRole} position at ${job.companyName}. Please find my resume attached.`;
+                        %>
+                        <div class="hr-contact-item">
+                            <div class="hr-contact-icon">📧</div>
+                            <div class="hr-contact-info">
+                                <p class="hr-contact-label">Email</p>
+                                <button class="hr-contact-btn btn-email" onclick="emailHR('<%= job.hrEmail %>', '<%= encodeURIComponent(emailSubject) %>', '<%= encodeURIComponent(emailBody) %>')">
+                                    📧 Email HR
+                                </button>
+                            </div>
+                        </div>
+                        <% } %>
+
+                        <!-- Apply Link (if no HR contact) -->
+                        <% if (!job.hrNumber && !job.hrWhatsapp && !job.hrEmail && job.applyLink) { %>
+                        <div class="hr-contact-item" style="grid-column: 1 / -1; text-align: center;">
+                            <div class="hr-contact-info">
+                                <p class="hr-contact-label">Apply Online</p>
+                                <a href="<%= job.applyLink %>" target="_blank" class="hr-contact-btn btn-apply">
+                                    🔗 Apply Now
+                                </a>
+                            </div>
+                        </div>
+                        <% } %>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Right Column: Sidebar -->
+            <aside class="job-detail-sidebar">
+                <div class="sidebar-card trust-card">
+                    <h4>✅ Why VerifiedBPO?</h4>
+                    <ul>
+                        <li>🔒 Direct HR Contact – No middlemen</li>
+                        <li>🚫 No Scams – All jobs verified</li>
+                        <li>💰 100% Free – No charges ever</li>
+                        <li>⚡ Instant HR access – Call or WhatsApp</li>
+                        <li>📋 Real job postings – Updated daily</li>
+                    </ul>
+                </div>
+                <div class="sidebar-card">
+                    <h4>🔍 Similar Jobs</h4>
+                    <p>View more openings from <strong><%= job.companyName %></strong></p>
+                    <a href="/jobs?company=<%= encodeURIComponent(job.companyName) %>" class="btn btn-secondary" style="width:100%; margin-top:8px;">Browse</a>
+                </div>
+            </aside>
+        </div>
+
+        <!-- Browse More Jobs -->
+        <div class="browse-more">
+            <a href="/jobs" class="btn btn-primary btn-large">Browse More Jobs →</a>
+        </div>
+    </div>
+</div>
+
+<%- include('footer') %>
+
+<!-- ===== STYLES (Specific to this page) ===== -->
+<style>
+    .job-detail-wrapper {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px 0;
+    }
+
+    .breadcrumb {
+        font-size: 14px;
+        color: #6B7280;
+        margin-bottom: 24px;
+    }
+    .breadcrumb a {
+        color: #0066CC;
+        text-decoration: none;
+    }
+    .breadcrumb a:hover {
+        text-decoration: underline;
+    }
+
+    .job-detail-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: flex-start;
+        margin-bottom: 24px;
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+    .job-detail-header h1 {
+        font-size: 28px;
+        font-weight: 700;
+        color: #111827;
+        margin: 0 0 4px 0;
+    }
+    .company-name {
+        font-size: 16px;
+        color: #6B7280;
+        margin: 0 0 8px 0;
+    }
+    .job-badges {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+    .badge {
+        padding: 4px 12px;
+        border-radius: 20px;
+        font-size: 12px;
+        font-weight: 600;
+        text-transform: capitalize;
+    }
+    .badge-voice { background: #2563EB; color: white; }
+    .badge-shift { background: #7C3AED; color: white; }
+    .badge-mode { background: #059669; color: white; }
+    .badge-intl { background: #D97706; color: white; }
+
+    .job-actions-top {
+        display: flex;
+        gap: 8px;
+        flex-shrink: 0;
+    }
+
+    /* Quick Info Cards */
+    .job-quick-info {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: 16px;
+        background: #F9FAFB;
+        padding: 16px;
+        border-radius: 8px;
+        margin-bottom: 24px;
+        border: 1px solid #E5E7EB;
+    }
+    .info-card {
+        text-align: center;
+    }
+    .info-label {
+        display: block;
+        font-size: 12px;
+        font-weight: 600;
+        color: #6B7280;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+    .info-value {
+        font-size: 16px;
+        font-weight: 600;
+        color: #111827;
+    }
+
+    /* Grid Layout */
+    .job-detail-grid {
+        display: grid;
+        grid-template-columns: 2fr 1fr;
+        gap: 32px;
+        margin-bottom: 40px;
+    }
+
+    /* Main Content */
+    .detail-section {
+        background: white;
+        border: 1px solid #E5E7EB;
+        border-radius: 8px;
+        padding: 24px;
+        margin-bottom: 20px;
+    }
+    .detail-section h2 {
+        font-size: 20px;
+        font-weight: 700;
+        margin: 0 0 12px 0;
+        color: #111827;
+    }
+    .detail-section h3 {
+        font-size: 18px;
+        font-weight: 600;
+        margin: 0 0 12px 0;
+        color: #111827;
+    }
+    .detail-section p {
+        font-size: 15px;
+        line-height: 1.7;
+        color: #374151;
+        margin: 0 0 8px 0;
+    }
+
+    /* HR Section */
+    .hr-section {
+        background: linear-gradient(135deg, #f0f9ff 0%, #f0fff4 100%);
+        border: 2px solid #F97316;
+        border-radius: 12px;
+        padding: 24px;
+    }
+    .hr-note {
+        font-size: 13px;
+        color: #6B7280;
+        margin: 0 0 16px 0;
+    }
+
+    .hr-contact-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 16px;
+    }
+    .hr-contact-item {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: white;
+        padding: 12px 16px;
+        border-radius: 8px;
+        box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+        transition: transform 0.2s;
+    }
+    .hr-contact-item:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+    }
+    .hr-contact-icon {
+        font-size: 24px;
+        min-width: 40px;
+        text-align: center;
+    }
+    .hr-contact-info {
+        flex: 1;
+    }
+    .hr-contact-label {
+        font-size: 11px;
+        text-transform: uppercase;
+        color: #6B7280;
+        font-weight: 600;
+        letter-spacing: 0.5px;
+        margin: 0 0 4px 0;
+    }
+    .hr-contact-btn {
+        display: inline-block;
+        padding: 6px 16px;
+        border: none;
+        border-radius: 6px;
+        font-size: 14px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: all 0.2s;
+        text-decoration: none;
+        background: #E5E7EB;
+        color: #111827;
+        width: 100%;
+        text-align: center;
+    }
+    .hr-contact-btn:hover {
+        opacity: 0.85;
+        transform: scale(1.02);
+    }
+    .btn-phone {
+        background: #DBEAFE;
+        color: #1E40AF;
+    }
+    .btn-phone:hover {
+        background: #BFDBFE;
+    }
+    .btn-whatsapp {
+        background: #25D366;
+        color: white;
+    }
+    .btn-whatsapp:hover {
+        background: #1da851;
+    }
+    .btn-email {
+        background: #DCFCE7;
+        color: #166534;
+    }
+    .btn-email:hover {
+        background: #BBF7D0;
+    }
+    .btn-apply {
+        background: #0F172A;
+        color: white;
+        padding: 10px 24px;
+        width: auto;
+    }
+    .btn-apply:hover {
+        background: #1E293B;
+    }
+
+    /* Sidebar */
+    .job-detail-sidebar {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+    }
+    .sidebar-card {
+        background: white;
+        border: 1px solid #E5E7EB;
+        border-radius: 8px;
+        padding: 20px;
+    }
+    .sidebar-card h4 {
+        font-size: 16px;
+        font-weight: 700;
+        margin: 0 0 12px 0;
+        color: #111827;
+    }
+    .sidebar-card ul {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    .sidebar-card ul li {
+        padding: 6px 0;
+        font-size: 14px;
+        color: #374151;
+        border-bottom: 1px solid #F3F4F6;
+    }
+    .sidebar-card ul li:last-child {
+        border-bottom: none;
+    }
+    .trust-card {
+        background: linear-gradient(135deg, #EFF6FF 0%, #F0FDF4 100%);
+        border-color: #93C5FD;
+    }
+    .trust-card ul li {
+        border-bottom-color: #DBEAFE;
+    }
+
+    /* Browse More */
+    .browse-more {
+        text-align: center;
+        margin: 32px 0 16px;
+        padding: 16px 0;
+        border-top: 1px solid #E5E7EB;
+    }
+    .btn-large {
+        padding: 14px 40px;
+        font-size: 18px;
+        border-radius: 8px;
+    }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+        .job-detail-grid {
+            grid-template-columns: 1fr;
+        }
+        .job-detail-header {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        .job-actions-top {
+            justify-content: flex-start;
+        }
+        .hr-contact-grid {
+            grid-template-columns: 1fr;
+        }
+        .job-quick-info {
+            grid-template-columns: 1fr 1fr;
+        }
+        .browse-more .btn-large {
+            width: 100%;
+        }
+    }
+    @media (max-width: 480px) {
+        .job-quick-info {
+            grid-template-columns: 1fr;
+        }
+        .hr-contact-item {
+            flex-direction: column;
+            text-align: center;
+        }
+        .hr-contact-btn {
+            width: 100%;
+        }
+    }
+</style>
+
+<!-- ===== JavaScript ===== -->
+<script>
+    // Share job
+    function shareJob() {
+        if (navigator.share) {
+            navigator.share({
+                title: '<%= job.jobRole %> at <%= job.companyName %>',
+                text: 'Check out this BPO job: <%= job.jobRole %> at <%= job.companyName %>',
+                url: window.location.href
+            }).catch(() => {});
+        } else {
+            navigator.clipboard.writeText(window.location.href).then(() => {
+                alert('✅ Job link copied to clipboard!');
+            }).catch(() => {
+                alert('📤 Share this link: ' + window.location.href);
+            });
+        }
+    }
+
+    // Call HR – opens dial pad directly (number hidden in function)
+    function callHR(phoneNumber) {
+        window.location.href = 'tel:' + phoneNumber;
+    }
+
+    // Email HR – opens mail client with subject & body
+    function emailHR(email, subject, body) {
+        window.location.href = 'mailto:' + email + '?subject=' + subject + '&body=' + body;
+    }
+</script>

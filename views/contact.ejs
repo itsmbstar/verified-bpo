@@ -1,0 +1,138 @@
+<%- include('head', { 
+    title: 'Contact VerifiedBPO - Get in Touch',
+    metaDescription: 'Contact VerifiedBPO for support, questions, or partnerships. We\'re here to help.',
+    metaKeywords: 'contact, support, BPO jobs, help'
+}) %>
+
+<%- include('navbar') %>
+
+<div class="container content-page">
+    <h1>Contact Us</h1>
+    <p>We'd love to hear from you! Whether you have a question, feedback, or partnership inquiry – reach out.</p>
+
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px;">
+        <!-- Email Section -->
+        <div style="background: #F9FAFB; padding: 24px; border-radius: 8px; border: 1px solid #E5E7EB;">
+            <h2 style="margin-top: 0;">📧 Email</h2>
+            <p>For general inquiries and support:</p>
+            <p><a href="mailto:support@verifiedbpo.in" style="font-weight: 600; font-size: 18px;">support@verifiedbpo.in</a></p>
+            <p style="margin-top: 16px; font-size: 14px; color: #6B7280;">
+                We aim to respond within 24 hours on business days.
+            </p>
+        </div>
+
+        <!-- Contact Form -->
+        <div style="background: #FFFFFF; padding: 24px; border-radius: 8px; border: 1px solid #E5E7EB;">
+            <h2 style="margin-top: 0;">📝 Send a Message</h2>
+            <form id="contactForm" onsubmit="handleContact(event)">
+                <div class="form-group">
+                    <label for="name">Your Name</label>
+                    <input type="text" id="name" name="name" required placeholder="John Doe">
+                </div>
+                <div class="form-group">
+                    <label for="email">Your Email</label>
+                    <input type="email" id="email" name="email" required placeholder="john@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="message">Message</label>
+                    <textarea id="message" name="message" rows="5" required placeholder="How can we help?"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary" style="width: 100%;">Send Message</button>
+            </form>
+            <div id="formFeedback" style="margin-top: 12px; display: none;"></div>
+        </div>
+    </div>
+
+    <!-- Optional: Map or additional info can go here -->
+</div>
+
+<%- include('footer') %>
+
+<script>
+    async function handleContact(e) {
+        e.preventDefault();
+        const form = document.getElementById('contactForm');
+        const feedback = document.getElementById('formFeedback');
+        const btn = form.querySelector('button[type="submit"]');
+        const originalText = btn.textContent;
+
+        btn.textContent = 'Sending...';
+        btn.disabled = true;
+
+        const formData = new FormData(form);
+        const data = Object.fromEntries(formData);
+
+        try {
+            // Simulate sending (replace with actual API endpoint if you add one)
+            const response = await fetch('/api/contact', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+                feedback.style.display = 'block';
+                feedback.className = 'alert alert-success';
+                feedback.textContent = '✅ Your message has been sent successfully! We\'ll get back to you soon.';
+                form.reset();
+            } else {
+                feedback.style.display = 'block';
+                feedback.className = 'alert alert-error';
+                feedback.textContent = '❌ ' + (result.message || 'Something went wrong. Please try again.');
+            }
+        } catch (error) {
+            feedback.style.display = 'block';
+            feedback.className = 'alert alert-error';
+            feedback.textContent = '❌ Failed to send message. Please try again later.';
+        } finally {
+            btn.textContent = originalText;
+            btn.disabled = false;
+        }
+    }
+</script>
+
+<style>
+    .form-group {
+        margin-bottom: 16px;
+    }
+    .form-group label {
+        display: block;
+        font-weight: 600;
+        margin-bottom: 4px;
+        font-size: 14px;
+    }
+    .form-group input, .form-group textarea {
+        width: 100%;
+        padding: 10px;
+        border: 1px solid #D1D5DB;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+    .form-group input:focus, .form-group textarea:focus {
+        outline: none;
+        border-color: #0066CC;
+        box-shadow: 0 0 0 2px #E3F2FD;
+    }
+    .alert {
+        padding: 12px 16px;
+        border-radius: 4px;
+        font-size: 14px;
+    }
+    .alert-success {
+        background: #DCFCE7;
+        color: #166534;
+        border-left: 4px solid #16A34A;
+    }
+    .alert-error {
+        background: #FEE2E2;
+        color: #991B1B;
+        border-left: 4px solid #DC2626;
+    }
+    @media (max-width: 768px) {
+        .content-page > div {
+            grid-template-columns: 1fr !important;
+        }
+    }
+</style>

@@ -1,0 +1,15 @@
+*.exe
+OneDrive/Desktop/Projects/
+*.exe
+OneDrive/Desktop/Projects/
+*.exe
+*.zip
+*.rar
+*.mp4
+*.mp3
+*.iso
+node_modules/
+.env
+OneDrive/Desktop/Projects/
+.DS_Store
+Thumbs.db

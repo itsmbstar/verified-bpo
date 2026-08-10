@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BPO Career Tips & Insights | VerifiedBPO Blog</title>
+    <meta name="description" content="Read expert tips on BPO jobs, salary trends, interview preparation, and career growth. Learn from industry experts.">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('navbar') %>
+
+    <section class="hero" style="padding: 24px 16px;">
+        <div class="container">
+            <h1>BPO Career Insights</h1>
+            <p>Expert guides, tips, and trends for BPO professionals</p>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <% if (posts && posts.length > 0) { %>
+                <div class="blog-grid">
+                    <% posts.forEach(post => { %>
+                        <div class="blog-card">
+                            <div class="blog-image"><%= post.category === 'Interview' ? '🎯' : post.category === 'Salary' ? '💰' : '📚' %></div>
+                            <div class="blog-content">
+                                <span class="blog-category"><%= post.category %></span>
+                                <div class="blog-title"><%= post.title %></div>
+                                <div class="blog-excerpt"><%= post.excerpt %></div>
+                                <a href="/blog/<%= post.slug %>" class="blog-link">Read More →</a>
+                            </div>
+                        </div>
+                    <% }) %>
+                </div>
+            <% } else { %>
+                <div class="no-jobs">
+                    <div class="no-jobs-icon">📝</div>
+                    <h3>Blog posts coming soon</h3>
+                </div>
+            <% } %>
+
+            <% if (admin) { %>
+                <div style="text-align: center; margin-top: 24px;">
+                    <a href="/admin/blog/add" class="btn btn-primary">+ Write New Post</a>
+                </div>
+            <% } %>
+        </div>
+    </section>
+
+    <%- include('footer') %>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard - VerifiedBPO</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('navbar') %>
+
+    <main>
+        <section class="section">
+            <div class="container">
+                <h1 style="font-size: 28px; font-weight: 700; margin-bottom: 24px;">📊 Admin Dashboard</h1>
+
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 32px;">
+                    <div style="background: linear-gradient(135deg, #0066CC, #004499); color: white; padding: 20px; border-radius: 6px;">
+                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">TOTAL JOBS</div>
+                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalJobs %></div>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #10B981, #059669); color: white; padding: 20px; border-radius: 6px;">
+                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">TOTAL VIEWS</div>
+                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalViews %></div>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #F59E0B, #D97706); color: white; padding: 20px; border-radius: 6px;">
+                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">BLOG POSTS</div>
+                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalPosts %></div>
+                    </div>
+                    <div style="background: linear-gradient(135deg, #8B5CF6, #7C3AED); color: white; padding: 20px; border-radius: 6px;">
+                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">COMPANIES</div>
+                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalCompanies %></div>
+                    </div>
+                </div>
+
+                <div style="background: white; border: 1px solid #E5E7EB; border-radius: 6px; padding: 24px;">
+                    <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 16px;">Quick Actions</h2>
+                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
+                        <a href="/admin/jobs" class="btn btn-primary" style="display: block; text-align: center;">📋 Manage Jobs</a>
+                        <a href="/admin/jobs/add" class="btn btn-primary" style="display: block; text-align: center;">➕ Post Job</a>
+                        <a href="/admin/blog" class="btn btn-primary" style="display: block; text-align: center;">📝 Manage Blog</a>
+                        <a href="/admin/blog/add" class="btn btn-primary" style="display: block; text-align: center;">✍️ Write Post</a>
+                    </div>
+                </div>
+
+                <div style="background: #E3F2FD; border-left: 4px solid #0066CC; padding: 16px; border-radius: 4px; margin-top: 24px; font-size: 14px; color: #1E3A8A;">
+                    ✓ All HR contact details are encrypted and secure. Analytics track all activities for optimization.
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <%- include('footer') %>
+</body>
+</html>
