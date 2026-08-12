@@ -1,64 +1,61 @@
 <nav class="navbar">
-    <div class="navbar-content">
-        <!-- Left: Logo -->
-        <a href="/" class="logo">
-            <img src="/navbarlogo.png" alt="VerifiedBPO Logo" class="navbar-logo">
+    <div class="navbar-container">
+        <!-- Logo -->
+        <a href="/" class="navbar-logo-link">
+            <img src="/navbarlogo.png" alt="VerifiedBPO" class="navbar-logo-img">
+            <span class="navbar-brand-text">VerifiedBPO</span>
         </a>
 
-        <!-- Center: Search (mobile only) -->
-        <div class="navbar-search">
-            <input type="text" id="mobileSearch" placeholder="Search jobs..." aria-label="Search">
-            <button onclick="mobileSearch()">🔍</button>
-        </div>
-
-        <!-- Right: Hamburger Toggle -->
-        <button class="nav-toggle" id="navToggle" aria-label="Toggle Menu">
-            <span></span>
-            <span></span>
-            <span></span>
+        <!-- Hamburger Toggle Button -->
+        <button class="navbar-toggle" id="navbarToggle" aria-label="Toggle navigation">
+            <span class="toggle-bar"></span>
+            <span class="toggle-bar"></span>
+            <span class="toggle-bar"></span>
         </button>
 
-        <!-- Navigation Menu -->
-        <ul class="nav-menu" id="navMenu">
-            <li><a href="/">Home</a></li>
-            <li><a href="/jobs">Jobs</a></li>
-            <li><a href="/blog">Blog</a></li>
-            <li><a href="/about">About</a></li>
-            <li><a href="/contact">Contact</a></li>
+        <!-- Navigation Links -->
+        <ul class="navbar-menu" id="navbarMenu">
+            <li><a href="/" class="nav-link">Home</a></li>
+            <li><a href="/jobs" class="nav-link">Jobs</a></li>
+            <li><a href="/blog" class="nav-link">Blog</a></li>
+            <li><a href="/about" class="nav-link">About</a></li>
+            <li><a href="/contact" class="nav-link">Contact</a></li>
             <% if (admin) { %>
-                <li><a href="/admin" class="admin-link visible">⚙️ Admin</a></li>
-                <li><a href="/admin-logout" class="admin-link visible">Logout</a></li>
+                <li><a href="/admin" class="nav-link admin-link">⚙️ Admin</a></li>
+                <li><a href="/admin-logout" class="nav-link admin-link">Logout</a></li>
             <% } %>
         </ul>
     </div>
 </nav>
 
 <script>
-    // Hamburger toggle
-    document.getElementById('navToggle').addEventListener('click', function() {
-        const menu = document.getElementById('navMenu');
-        const toggle = this;
-        toggle.classList.toggle('active');
-        menu.classList.toggle('active');
-    });
+    // Hamburger toggle functionality
+    document.addEventListener('DOMContentLoaded', function() {
+        const toggle = document.getElementById('navbarToggle');
+        const menu = document.getElementById('navbarMenu');
 
-    // Close menu when a link is clicked
-    document.querySelectorAll('.nav-menu a').forEach(link => {
-        link.addEventListener('click', () => {
-            document.getElementById('navMenu').classList.remove('active');
-            document.getElementById('navToggle').classList.remove('active');
-        });
-    });
+        if (toggle && menu) {
+            toggle.addEventListener('click', function() {
+                menu.classList.toggle('active');
+                toggle.classList.toggle('active');
+            });
 
-    // Mobile search
-    function mobileSearch() {
-        const query = document.getElementById('mobileSearch').value;
-        if (query.trim() === '') return;
-        window.location.href = `/jobs?search=${encodeURIComponent(query)}`;
-    }
+            // Close menu when a link is clicked
+            menu.querySelectorAll('a').forEach(link => {
+                link.addEventListener('click', function() {
+                    menu.classList.remove('active');
+                    toggle.classList.remove('active');
+                });
+            });
 
-    // Allow Enter key on mobile search
-    document.getElementById('mobileSearch').addEventListener('keypress', function(e) {
-        if (e.key === 'Enter') mobileSearch();
+            // Close menu when clicking outside
+            document.addEventListener('click', function(event) {
+                const isClickInside = menu.contains(event.target) || toggle.contains(event.target);
+                if (!isClickInside) {
+                    menu.classList.remove('active');
+                    toggle.classList.remove('active');
+                }
+            });
+        }
     });
 </script>
