@@ -94,7 +94,7 @@
 
                         <!-- WhatsApp -->
                         <% if (job.hrWhatsapp) { 
-                            const whatsappMsg = `Hi, I found your number on VerifiedBPO.in and I'm interested in the ${job.jobRole} position at ${job.companyName}. Here is my resume.`;
+                            const whatsappMsg = `Hi, I found your number on VerifiedBPO.com and I'm interested in the ${job.jobRole} position at ${job.companyName}. Here is my resume.`;
                             const whatsappUrl = `https://wa.me/${job.hrWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
                         %>
                         <div class="hr-contact-item">
