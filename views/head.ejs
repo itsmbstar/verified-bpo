@@ -8,8 +8,10 @@
     <meta name="keywords" content="<%= typeof metaKeywords !== 'undefined' ? metaKeywords : 'BPO jobs, call center jobs, direct HR, work from home, voice jobs, non-voice jobs' %>">
     
     <!-- ✅ FAVICON – FIXED -->
-    <link rel="icon" type="image/png" href="/fevicon.png">
-    <link rel="shortcut icon" type="image/png" href="/fevicon.png">
+    <!-- ✅ FAVICON – Cache-busting version -->
+    <link rel="icon" type="image/png" href="/fevicon.png?v=2">
+    <link rel="shortcut icon" type="image/png" href="/fevicon.png?v=2">
+    <link rel="apple-touch-icon" href="/fevicon.png?v=2">
     
     <link rel="canonical" href="<%= typeof canonicalUrl !== 'undefined' ? canonicalUrl : 'https://verified-bpo.onrender.com' %>">
     
