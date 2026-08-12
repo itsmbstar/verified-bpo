@@ -610,63 +610,208 @@ main { flex: 1; }
    ======================================== */
 
 /* ========================================
-  <nav class="navbar">
-    <div class="navbar-container">
-        <!-- Logo Only (No Text) -->
-        <a href="/" class="navbar-logo-link">
-            <img src="/navbarlogo.png" alt="VerifiedBPO" class="navbar-logo-img">
-        </a>
+   RESPONSIVE NAVBAR - WHITE BACKGROUND
+   ======================================== */
 
-        <!-- Hamburger Toggle Button -->
-        <button class="navbar-toggle" id="navbarToggle" aria-label="Toggle navigation">
-            <span class="toggle-bar"></span>
-            <span class="toggle-bar"></span>
-            <span class="toggle-bar"></span>
-        </button>
+.navbar {
+    background: #FFFFFF;
+    padding: 10px 20px;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    border-bottom: 1px solid #E5E7EB;
+}
 
-        <!-- Navigation Links -->
-        <ul class="navbar-menu" id="navbarMenu">
-            <li><a href="/" class="nav-link">Home</a></li>
-            <li><a href="/jobs" class="nav-link">Jobs</a></li>
-            <li><a href="/blog" class="nav-link">Blog</a></li>
-            <li><a href="/about" class="nav-link">About</a></li>
-            <li><a href="/contact" class="nav-link">Contact</a></li>
-            <% if (admin) { %>
-                <li><a href="/admin" class="nav-link admin-link">⚙️ Admin</a></li>
-                <li><a href="/admin-logout" class="nav-link admin-link">Logout</a></li>
-            <% } %>
-        </ul>
-    </div>
-</nav>
+.navbar-container {
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+}
 
-<script>
-    // Hamburger toggle functionality
-    document.addEventListener('DOMContentLoaded', function() {
-        const toggle = document.getElementById('navbarToggle');
-        const menu = document.getElementById('navbarMenu');
+/* Logo */
+.navbar-logo-link {
+    display: flex;
+    align-items: center;
+    text-decoration: none;
+    flex-shrink: 0;
+}
 
-        if (toggle && menu) {
-            toggle.addEventListener('click', function() {
-                menu.classList.toggle('active');
-                toggle.classList.toggle('active');
-            });
+.navbar-logo-img {
+    height: 40px;
+    width: auto;
+    max-height: 45px;
+    object-fit: contain;
+}
 
-            // Close menu when a link is clicked
-            menu.querySelectorAll('a').forEach(link => {
-                link.addEventListener('click', function() {
-                    menu.classList.remove('active');
-                    toggle.classList.remove('active');
-                });
-            });
+/* Hamburger Toggle */
+.navbar-toggle {
+    display: none;
+    flex-direction: column;
+    gap: 5px;
+    background: none;
+    border: none;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 4px;
+    transition: background 0.2s;
+    flex-shrink: 0;
+}
 
-            // Close menu when clicking outside
-            document.addEventListener('click', function(event) {
-                const isClickInside = menu.contains(event.target) || toggle.contains(event.target);
-                if (!isClickInside) {
-                    menu.classList.remove('active');
-                    toggle.classList.remove('active');
-                }
-            });
-        }
-    });
-</script>
+.navbar-toggle:hover {
+    background: rgba(0,0,0,0.05);
+}
+
+.toggle-bar {
+    width: 28px;
+    height: 3px;
+    background: #1F2937;
+    border-radius: 2px;
+    transition: all 0.3s ease;
+    display: block;
+}
+
+/* Nav Menu */
+.navbar-menu {
+    display: flex;
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    align-items: center;
+}
+
+.navbar-menu li {
+    margin: 0;
+}
+
+.nav-link {
+    color: #1F2937;
+    text-decoration: none;
+    font-size: 15px;
+    font-weight: 500;
+    padding: 8px 16px;
+    border-radius: 6px;
+    transition: all 0.2s;
+    display: block;
+    white-space: nowrap;
+}
+
+.nav-link:hover {
+    color: #0066CC;
+    background: rgba(0,102,204,0.06);
+}
+
+.admin-link {
+    background: #0066CC;
+    color: white;
+}
+
+.admin-link:hover {
+    background: #004499;
+    color: white;
+}
+
+/* ===== MOBILE RESPONSIVE ===== */
+@media (max-width: 768px) {
+    .navbar {
+        padding: 8px 12px;
+    }
+
+    .navbar-logo-img {
+        height: 32px;
+        max-height: 36px;
+    }
+
+    /* Show hamburger on mobile */
+    .navbar-toggle {
+        display: flex;
+    }
+
+    /* Hide menu by default on mobile */
+    .navbar-menu {
+        display: none;
+        flex-direction: column;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: #FFFFFF;
+        padding: 12px 16px;
+        gap: 4px;
+        border-radius: 0 0 8px 8px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+        width: 100%;
+        max-width: 100%;
+        border-top: 1px solid #E5E7EB;
+    }
+
+    /* Show menu when active */
+    .navbar-menu.active {
+        display: flex;
+    }
+
+    .navbar-menu li {
+        width: 100%;
+    }
+
+    .nav-link {
+        padding: 12px 16px;
+        font-size: 16px;
+        border-bottom: 1px solid #F3F4F6;
+        width: 100%;
+        text-align: left;
+        white-space: normal;
+        color: #1F2937;
+    }
+
+    .nav-link:last-child {
+        border-bottom: none;
+    }
+
+    .admin-link {
+        text-align: center;
+        background: #0066CC;
+        color: white;
+        border-radius: 6px;
+    }
+
+    .admin-link:hover {
+        background: #004499;
+    }
+
+    /* Hamburger Animation */
+    .navbar-toggle.active .toggle-bar:nth-child(1) {
+        transform: rotate(45deg) translate(6px, 6px);
+        background: #0066CC;
+    }
+
+    .navbar-toggle.active .toggle-bar:nth-child(2) {
+        opacity: 0;
+    }
+
+    .navbar-toggle.active .toggle-bar:nth-child(3) {
+        transform: rotate(-45deg) translate(6px, -6px);
+        background: #0066CC;
+    }
+}
+
+/* Desktop: always show menu */
+@media (min-width: 769px) {
+    .navbar-menu {
+        display: flex !important;
+        position: static !important;
+        background: transparent !important;
+        padding: 0 !important;
+        box-shadow: none !important;
+        width: auto !important;
+        border-top: none !important;
+    }
+
+    .navbar-toggle {
+        display: none !important;
+    }
+}
