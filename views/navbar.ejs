@@ -1,10 +1,25 @@
 <nav class="navbar">
     <div class="navbar-content">
+        <!-- Left: Logo -->
         <a href="/" class="logo">
-            <!-- ✅ NAVBAR LOGO -->
             <img src="/navbarlogo.png" alt="VerifiedBPO Logo" class="navbar-logo">
         </a>
-        <ul class="nav-menu">
+
+        <!-- Center: Search (mobile only) -->
+        <div class="navbar-search">
+            <input type="text" id="mobileSearch" placeholder="Search jobs..." aria-label="Search">
+            <button onclick="mobileSearch()">🔍</button>
+        </div>
+
+        <!-- Right: Hamburger Toggle -->
+        <button class="nav-toggle" id="navToggle" aria-label="Toggle Menu">
+            <span></span>
+            <span></span>
+            <span></span>
+        </button>
+
+        <!-- Navigation Menu -->
+        <ul class="nav-menu" id="navMenu">
             <li><a href="/">Home</a></li>
             <li><a href="/jobs">Jobs</a></li>
             <li><a href="/blog">Blog</a></li>
@@ -17,3 +32,33 @@
         </ul>
     </div>
 </nav>
+
+<script>
+    // Hamburger toggle
+    document.getElementById('navToggle').addEventListener('click', function() {
+        const menu = document.getElementById('navMenu');
+        const toggle = this;
+        toggle.classList.toggle('active');
+        menu.classList.toggle('active');
+    });
+
+    // Close menu when a link is clicked
+    document.querySelectorAll('.nav-menu a').forEach(link => {
+        link.addEventListener('click', () => {
+            document.getElementById('navMenu').classList.remove('active');
+            document.getElementById('navToggle').classList.remove('active');
+        });
+    });
+
+    // Mobile search
+    function mobileSearch() {
+        const query = document.getElementById('mobileSearch').value;
+        if (query.trim() === '') return;
+        window.location.href = `/jobs?search=${encodeURIComponent(query)}`;
+    }
+
+    // Allow Enter key on mobile search
+    document.getElementById('mobileSearch').addEventListener('keypress', function(e) {
+        if (e.key === 'Enter') mobileSearch();
+    });
+</script>
