@@ -609,130 +609,117 @@ main { flex: 1; }
    MOBILE NAVBAR – 3-COLUMN LAYOUT
    ======================================== */
 
-/* Base Navbar */
+/* ========================================
+   RESPONSIVE NAVBAR - HAMBURGER MENU
+   ======================================== */
+
 .navbar {
     background: #0F172A;
-    padding: 8px 16px;
+    padding: 10px 20px;
     position: sticky;
     top: 0;
     z-index: 1000;
     box-shadow: 0 2px 8px rgba(0,0,0,0.15);
 }
 
-.navbar-content {
+.navbar-container {
+    max-width: 1200px;
+    margin: 0 auto;
     display: flex;
     justify-content: space-between;
     align-items: center;
-    max-width: 1200px;
-    margin: 0 auto;
-    gap: 12px;
+    gap: 20px;
 }
 
 /* Logo */
-.logo {
-    flex: 0 0 auto;
+.navbar-logo-link {
     display: flex;
     align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    flex-shrink: 0;
 }
 
-.navbar-logo {
+.navbar-logo-img {
     height: 40px;
     width: auto;
     max-height: 45px;
     object-fit: contain;
 }
 
-/* Mobile Search (hidden on desktop) */
-.navbar-search {
-    display: none;
-    flex: 1;
-    align-items: center;
-    gap: 8px;
-    max-width: 300px;
-}
-
-.navbar-search input {
-    flex: 1;
-    padding: 8px 12px;
-    border: none;
-    border-radius: 6px;
-    font-size: 14px;
-    background: rgba(255,255,255,0.1);
+.navbar-brand-text {
     color: white;
-    min-width: 100px;
-}
-
-.navbar-search input::placeholder {
-    color: rgba(255,255,255,0.6);
-}
-
-.navbar-search input:focus {
-    outline: none;
-    background: rgba(255,255,255,0.2);
-}
-
-.navbar-search button {
-    background: none;
-    border: none;
-    color: white;
-    font-size: 18px;
-    cursor: pointer;
-    padding: 4px 8px;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
 }
 
 /* Hamburger Toggle */
-.nav-toggle {
+.navbar-toggle {
     display: none;
     flex-direction: column;
+    gap: 5px;
     background: none;
     border: none;
     cursor: pointer;
-    padding: 4px;
-    gap: 5px;
-    flex: 0 0 30px;
+    padding: 8px;
+    border-radius: 4px;
+    transition: background 0.2s;
+    flex-shrink: 0;
 }
 
-.nav-toggle span {
+.navbar-toggle:hover {
+    background: rgba(255,255,255,0.05);
+}
+
+.toggle-bar {
     width: 28px;
     height: 3px;
     background: white;
     border-radius: 2px;
     transition: all 0.3s ease;
+    display: block;
 }
 
-/* Navigation Menu (desktop) */
-.nav-menu {
+/* Nav Menu */
+.navbar-menu {
     display: flex;
-    gap: 20px;
+    gap: 8px;
     list-style: none;
-    align-items: center;
     margin: 0;
     padding: 0;
+    align-items: center;
 }
 
-.nav-menu a {
-    color: white;
+.navbar-menu li {
+    margin: 0;
+}
+
+.nav-link {
+    color: rgba(255,255,255,0.85);
     text-decoration: none;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
-    padding: 6px 12px;
-    border-radius: 4px;
-    transition: background 0.2s;
+    padding: 8px 16px;
+    border-radius: 6px;
+    transition: all 0.2s;
+    display: block;
+    white-space: nowrap;
 }
 
-.nav-menu a:hover {
-    background: rgba(255,255,255,0.1);
+.nav-link:hover {
+    color: white;
+    background: rgba(255,255,255,0.08);
 }
 
-.nav-menu .admin-link.visible {
+.admin-link {
     background: #F97316;
     color: white;
-    padding: 6px 16px;
-    border-radius: 4px;
 }
 
-.nav-menu .admin-link.visible:hover {
+.admin-link:hover {
     background: #ea580c;
+    color: white;
 }
 
 /* ===== MOBILE RESPONSIVE ===== */
@@ -741,117 +728,96 @@ main { flex: 1; }
         padding: 8px 12px;
     }
 
-    /* 3-column grid on mobile */
-    .navbar-content {
-        display: grid;
-        grid-template-columns: auto 1fr auto;
-        align-items: center;
-        gap: 8px;
-        width: 100%;
+    .navbar-brand-text {
+        font-size: 16px;
     }
 
-    .logo {
-        grid-column: 1;
-        justify-self: start;
+    .navbar-logo-img {
+        height: 32px;
+        max-height: 36px;
     }
 
-    .navbar-search {
+    /* Show hamburger on mobile */
+    .navbar-toggle {
         display: flex;
-        grid-column: 2;
+    }
+
+    /* Hide menu by default on mobile */
+    .navbar-menu {
+        display: none;
+        flex-direction: column;
+        position: absolute;
+        top: 100%;
+        left: 0;
+        right: 0;
+        background: #1E293B;
+        padding: 12px 16px;
+        gap: 4px;
+        border-radius: 0 0 8px 8px;
+        box-shadow: 0 8px 24px rgba(0,0,0,0.3);
         width: 100%;
         max-width: 100%;
     }
 
-    .navbar-search input {
-        padding: 6px 10px;
-        font-size: 13px;
-        min-width: 60px;
-        background: rgba(255,255,255,0.08);
-    }
-
-    .nav-toggle {
+    /* Show menu when active */
+    .navbar-menu.active {
         display: flex;
-        grid-column: 3;
-        justify-self: end;
     }
 
-    .nav-menu {
-        display: none;
-        grid-column: 1 / -1;
-        flex-direction: column;
-        align-items: stretch;
-        background: #1E293B;
-        padding: 12px 16px;
-        border-radius: 8px;
-        margin-top: 4px;
-        gap: 4px;
+    .navbar-menu li {
         width: 100%;
-        position: relative;
-        z-index: 100;
     }
 
-    .nav-menu.active {
-        display: flex;
-    }
-
-    .nav-menu a {
-        padding: 10px 12px;
+    .nav-link {
+        padding: 12px 16px;
+        font-size: 16px;
         border-bottom: 1px solid rgba(255,255,255,0.05);
-        font-size: 15px;
         width: 100%;
         text-align: left;
+        white-space: normal;
     }
 
-    .nav-menu a:last-child {
+    .nav-link:last-child {
         border-bottom: none;
     }
 
-    .nav-menu .admin-link.visible {
-        background: #F97316;
+    .admin-link {
         text-align: center;
+        background: #F97316;
+        color: white;
+        border-radius: 6px;
+    }
+
+    .admin-link:hover {
+        background: #ea580c;
     }
 
     /* Hamburger Animation */
-    .nav-toggle.active span:nth-child(1) {
-        transform: rotate(45deg) translate(8px, 8px);
+    .navbar-toggle.active .toggle-bar:nth-child(1) {
+        transform: rotate(45deg) translate(6px, 6px);
     }
 
-    .nav-toggle.active span:nth-child(2) {
+    .navbar-toggle.active .toggle-bar:nth-child(2) {
         opacity: 0;
     }
 
-    .nav-toggle.active span:nth-child(3) {
-        transform: rotate(-45deg) translate(7px, -7px);
-    }
-
-    /* Logo size on mobile */
-    .navbar-logo {
-        height: 32px;
-        max-height: 36px;
+    .navbar-toggle.active .toggle-bar:nth-child(3) {
+        transform: rotate(-45deg) translate(6px, -6px);
     }
 }
 
-/* Tablet: keep hamburger, but show full menu without hamburger? */
+/* Desktop: always show menu */
 @media (min-width: 769px) {
-    .nav-toggle {
-        display: none !important;
-    }
-
-    .navbar-search {
-        display: none !important; /* hide search on desktop */
-    }
-
-    .nav-menu {
-        display: flex !important; /* always visible on desktop */
+    .navbar-menu {
+        display: flex !important;
         position: static !important;
         background: transparent !important;
         padding: 0 !important;
-        gap: 16px;
+        box-shadow: none !important;
+        width: auto !important;
     }
 
-    .nav-menu a {
-        color: white;
-        font-size: 14px;
-        padding: 6px 12px;
+    .navbar-toggle {
+        display: none !important;
     }
 }
