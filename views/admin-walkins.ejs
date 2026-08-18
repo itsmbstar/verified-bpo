@@ -1,0 +1,80 @@
+<%- include('partials/head', { 
+  title: 'Manage Walk-In Drives - Admin | VerifiedBPO',
+  description: 'Manage walk-in drives on VerifiedBPO.',
+  noIndex: true,
+  currentPath: '/admin/walkins'
+}) %>
+
+<%- include('partials/navbar') %>
+
+<main>
+  <section class="section">
+    <div class="container">
+      <!-- Flash Messages -->
+      <% if (flash && flash.success) { %>
+        <div class="alert alert-success"><%- flash.success %></div>
+      <% } %>
+      <% if (flash && flash.error) { %>
+        <div class="alert alert-error"><%- flash.error %></div>
+      <% } %>
+
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+        <h1 style="font-size: 24px; font-weight: 700;">Manage Walk-In Drives (<%= walkins ? walkins.length : 0 %>)</h1>
+        <a href="/admin/walkins/add" class="btn btn-primary">+ Add Walk-In</a>
+      </div>
+
+      <% if (walkins && walkins.length > 0) { %>
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+            <thead>
+              <tr style="background: #F3F4F6; border-bottom: 2px solid #D1D5DB;">
+                <th style="padding: 12px; text-align: left; font-weight: 600;">Title</th>
+                <th style="padding: 12px; text-align: left; font-weight: 600;">Company</th>
+                <th style="padding: 12px; text-align: left; font-weight: 600;">City</th>
+                <th style="padding: 12px; text-align: left; font-weight: 600;">Date</th>
+                <th style="padding: 12px; text-align: left; font-weight: 600;">Status</th>
+                <th style="padding: 12px; text-align: center; font-weight: 600;">Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <% walkins.forEach(walkin => { %>
+                <tr style="border-bottom: 1px solid #E5E7EB;">
+                  <td style="padding: 12px;"><strong><%= walkin.title %></strong></td>
+                  <td style="padding: 12px;"><%= walkin.companyName %></td>
+                  <td style="padding: 12px;"><%= walkin.city %></td>
+                  <td style="padding: 12px;"><%= new Date(walkin.dateTimestamp).toLocaleDateString('en-IN') %></td>
+                  <td style="padding: 12px;">
+                    <span class="status-badge <%= walkin.status %>"><%= walkin.status.toUpperCase() %></span>
+                  </td>
+                  <td style="padding: 12px; text-align: center;">
+                    <a href="/admin/walkins/edit/<%= walkin.id %>" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px; text-decoration: none;">Edit</a>
+                    <form method="POST" action="/admin/walkins/delete/<%= walkin.id %>" style="display:inline;" onsubmit="return confirm('Delete this walk-in drive?')">
+                      <button type="submit" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px; background: #FEE2E2; color: #991B1B; border: none; cursor: pointer;">Delete</button>
+                    </form>
+                  </td>
+                </tr>
+              <% }) %>
+            </tbody>
+          </table>
+        </div>
+      <% } else { %>
+        <div style="text-align: center; padding: 40px; color: #6B7280;">
+          <p>No walk-in drives yet. <a href="/admin/walkins/add" style="color: #0066CC; font-weight: 600;">Add your first walk-in drive</a></p>
+        </div>
+      <% } %>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+
+<style>
+  .status-badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+  .status-badge.upcoming { background: #DBEAFE; color: #1E40AF; }
+  .status-badge.today { background: #FEE2E2; color: #991B1B; animation: pulse 2s infinite; }
+  .status-badge.expired { background: #E5E7EB; color: #6B7280; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+  .alert { padding: 12px 16px; border-radius: 4px; margin-bottom: 16px; }
+  .alert-success { background: #DCFCE7; color: #166534; border-left: 4px solid #16A34A; }
+  .alert-error { background: #FEE2E2; color: #991B1B; border-left: 4px solid #DC2626; }
+</style>

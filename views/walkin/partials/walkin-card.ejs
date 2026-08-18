@@ -1,0 +1,32 @@
+<div class="walkin-card">
+    <div class="date-block">
+        <div class="day"><%= new Date(walkin.dateTimestamp).getDate() %></div>
+        <div class="month"><%= new Date(walkin.dateTimestamp).toLocaleString('en-IN', { month: 'short' }) %></div>
+    </div>
+    <div class="content">
+        <div class="title-row">
+            <h3><%= walkin.title %></h3>
+            <% if (walkin.verified) { %>
+                <span class="badge-verified">✓ Verified</span>
+            <% } %>
+        </div>
+        <div class="company"><%= walkin.companyName %></div>
+        <div class="role"><%= walkin.role %></div>
+        <div class="venue">
+            <span>📍</span> <%= walkin.venue %>
+        </div>
+        <div class="meta-row">
+            <span>📅 <%= new Date(walkin.dateTimestamp).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) %></span>
+            <span>🕐 <%= walkin.time || 'Time TBD' %></span>
+            <span class="status-badge <%= walkin.status %>"><%= walkin.status %></span>
+        </div>
+        <div class="actions">
+            <a href="/walk-in/<%= walkin.slug %>" class="btn btn-primary">View Details</a>
+            <% if (walkin.whatsappNumber) { %>
+                <a href="https://wa.me/<%= walkin.whatsappNumber.replace(/\D/g, '') %>?text=Hi%2C%20I%20found%20this%20walk-in%20on%20VerifiedBPO.com%20and%20I'm%20interested%20in%20the%20<%= encodeURIComponent(walkin.role) %>%20position." target="_blank" class="btn btn-whatsapp">WhatsApp HR</a>
+            <% } else { %>
+                <a href="tel:<%= walkin.contactPhone %>" class="btn btn-primary">📞 Call HR</a>
+            <% } %>
+        </div>
+    </div>
+</div>

@@ -1,0 +1,149 @@
+<nav class="navbar" role="navigation" aria-label="Main navigation">
+  <div class="navbar-content">
+    <a href="/" class="logo" aria-label="VerifiedBPO Home">
+      <img src="/navbarlogo.png" alt="VerifiedBPO - India's Trusted BPO Job Portal" class="navbar-logo" width="180" height="40">
+    </a>
+
+    <button class="navbar-toggle" id="navbarToggle" aria-label="Toggle navigation" aria-expanded="false">
+      <span class="toggle-icon"></span>
+      <span class="toggle-icon"></span>
+      <span class="toggle-icon"></span>
+    </button>
+
+    <ul class="nav-menu" id="navMenu" role="menubar">
+      <li role="none"><a href="/" role="menuitem" class="<%= currentPath === '/' ? 'active' : '' %>"><i class="fas fa-home"></i> Home</a></li>
+      <li role="none"><a href="/jobs" role="menuitem" class="<%= currentPath === '/jobs' || currentPath.startsWith('/jobs/') ? 'active' : '' %>"><i class="fas fa-briefcase"></i> Jobs</a></li>
+      <li role="none"><a href="/walk-in-jobs" role="menuitem" class="<%= currentPath === '/walk-in-jobs' || currentPath.startsWith('/walk-in/') ? 'active' : '' %>"><i class="fas fa-door-open"></i> Walk-ins</a></li>
+      <li role="none"><a href="/blog" role="menuitem" class="<%= currentPath === '/blog' || currentPath.startsWith('/blog/') ? 'active' : '' %>"><i class="fas fa-newspaper"></i> Blog</a></li>
+      <li role="none"><a href="/about" role="menuitem" class="<%= currentPath === '/about' ? 'active' : '' %>"><i class="fas fa-info-circle"></i> About</a></li>
+      <li role="none"><a href="/contact" role="menuitem" class="<%= currentPath === '/contact' ? 'active' : '' %>"><i class="fas fa-envelope"></i> Contact</a></li>
+
+      <% if (admin) { %>
+        <!-- Admin Dropdown -->
+        <li role="none" class="nav-dropdown">
+          <a href="#" role="menuitem" class="admin-dropdown-toggle" id="adminDropdownToggle" aria-haspopup="true" aria-expanded="false">
+            <i class="fas fa-user-cog"></i> Admin <i class="fas fa-chevron-down" style="font-size: 12px; margin-left: 4px;"></i>
+          </a>
+          <ul class="admin-dropdown-menu" id="adminDropdownMenu" role="menu" aria-labelledby="adminDropdownToggle">
+            <li role="none"><a href="/admin" role="menuitem" class="<%= currentPath === '/admin' || currentPath.startsWith('/admin/') ? 'active' : '' %>"><i class="fas fa-cog"></i> Dashboard</a></li>
+            <li role="none"><a href="/admin/jobs" role="menuitem" class="<%= currentPath === '/admin/jobs' || currentPath.startsWith('/admin/jobs/') ? 'active' : '' %>"><i class="fas fa-briefcase"></i> Jobs</a></li>
+            <li role="none"><a href="/admin/blog" role="menuitem" class="<%= currentPath === '/admin/blog' || currentPath.startsWith('/admin/blog/') ? 'active' : '' %>"><i class="fas fa-newspaper"></i> Blog</a></li>
+            <li role="none"><a href="/admin/walkins" role="menuitem" class="<%= currentPath === '/admin/walkins' || currentPath.startsWith('/admin/walkins/') ? 'active' : '' %>"><i class="fas fa-door-open"></i> Walk-ins</a></li>
+            <li role="none" class="dropdown-divider"></li>
+            <li role="none"><a href="/admin-logout" role="menuitem" class="logout-link"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
+          </ul>
+        </li>
+      <% } %>
+    </ul>
+  </div>
+</nav>
+
+<!-- ===== NAVBAR STYLES (Light Theme) ===== -->
+<style>
+  .navbar {
+    background: #FFFFFF;
+    color: #0F172A;
+    padding: 0;
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    border-bottom: 2px solid #0066CC;
+  }
+  .navbar-content {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 20px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 70px;
+  }
+  .logo { display: flex; align-items: center; text-decoration: none; flex-shrink: 0; }
+  .navbar-logo { height: 40px; width: auto; }
+  .navbar-toggle { display: none; flex-direction: column; gap: 5px; background: none; border: none; cursor: pointer; padding: 8px 4px; }
+  .toggle-icon { display: block; width: 28px; height: 3px; background: #0F172A; border-radius: 2px; transition: all 0.3s ease; }
+  .nav-menu { display: flex; align-items: center; gap: 4px; list-style: none; margin: 0; padding: 0; }
+  .nav-menu a { display: flex; align-items: center; gap: 8px; color: rgba(15,23,42,0.75); text-decoration: none; padding: 10px 16px; border-radius: 6px; font-size: 14px; font-weight: 500; transition: all 0.2s ease; position: relative; }
+  .nav-menu a:hover { color: #0F172A; background: rgba(0,0,0,0.05); }
+  .nav-menu a.active { color: #0F172A; background: rgba(0,102,204,0.12); }
+  .nav-menu a.active::after { content: ''; position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); width: 20px; height: 2px; background: #0066CC; border-radius: 2px; }
+  .admin-dropdown-toggle { cursor: pointer; }
+  .admin-dropdown-menu { display: none; position: absolute; background: white; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); border-radius: 6px; padding: 8px 0; margin-top: 4px; border: 1px solid #E5E7EB; }
+  .admin-dropdown-menu a { padding: 10px 16px; color: #0F172A; border-radius: 0; }
+  .admin-dropdown-menu a:hover { background: #F3F4F6; }
+  .admin-dropdown-menu .dropdown-divider { height: 1px; background: #E5E7EB; margin: 4px 0; }
+  .nav-dropdown { position: relative; }
+  .nav-dropdown:hover .admin-dropdown-menu { display: block; }
+  .logout-link { color: #DC2626 !important; }
+  .logout-link:hover { background: #FEE2E2 !important; }
+
+  @media (max-width: 768px) {
+    .navbar-content { min-height: 60px; padding: 0 16px; }
+    .navbar-logo { height: 32px; }
+    .navbar-toggle { display: flex; }
+    .nav-menu { display: none; flex-direction: column; position: absolute; top: 60px; left: 0; right: 0; background: #FFFFFF; padding: 12px 20px 20px; border-top: 1px solid rgba(0,0,0,0.08); box-shadow: 0 8px 24px rgba(0,0,0,0.12); gap: 2px; max-height: calc(100vh - 60px); overflow-y: auto; }
+    .nav-menu.open { display: flex; }
+    .nav-menu a { padding: 12px 16px; font-size: 15px; width: 100%; border-radius: 4px; }
+    .nav-menu a i { font-size: 16px; width: 24px; }
+    .nav-menu a.active::after { display: none; }
+    .nav-menu a.active { background: rgba(0,102,204,0.12); border-left: 3px solid #0066CC; }
+    .nav-dropdown { width: 100%; }
+    .admin-dropdown-menu { position: static; box-shadow: none; border: none; padding-left: 20px; background: transparent; }
+    .admin-dropdown-menu a { padding: 10px 0; }
+    .admin-dropdown-menu .dropdown-divider { margin: 4px 0; }
+    .nav-dropdown:hover .admin-dropdown-menu { display: none; }
+    .nav-dropdown.open .admin-dropdown-menu { display: block; }
+  }
+</style>
+
+<script>
+  // Mobile dropdown toggle for admin
+  document.addEventListener('DOMContentLoaded', function() {
+    const toggleBtn = document.getElementById('navbarToggle');
+    const navMenu = document.getElementById('navMenu');
+    const adminToggle = document.getElementById('adminDropdownToggle');
+    const adminMenu = document.getElementById('adminDropdownMenu');
+
+    if (toggleBtn && navMenu) {
+      toggleBtn.addEventListener('click', function() {
+        navMenu.classList.toggle('open');
+        this.classList.toggle('active');
+        this.setAttribute('aria-expanded', navMenu.classList.contains('open'));
+      });
+    }
+
+    // For mobile: toggle admin dropdown when clicking the toggle
+    if (adminToggle && adminMenu) {
+      adminToggle.addEventListener('click', function(e) {
+        e.preventDefault();
+        if (window.innerWidth <= 768) {
+          const parent = this.closest('.nav-dropdown');
+          parent.classList.toggle('open');
+        }
+      });
+    }
+
+    // Close menu on link click (mobile)
+    navMenu?.querySelectorAll('a').forEach(link => {
+      link.addEventListener('click', function() {
+        if (window.innerWidth <= 768 && !this.closest('.nav-dropdown')) {
+          navMenu.classList.remove('open');
+          toggleBtn.classList.remove('active');
+          toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      });
+    });
+
+    // Close on outside click (mobile)
+    document.addEventListener('click', function(e) {
+      if (window.innerWidth <= 768 && navMenu && navMenu.classList.contains('open')) {
+        if (!navMenu.contains(e.target) && !toggleBtn.contains(e.target)) {
+          navMenu.classList.remove('open');
+          toggleBtn.classList.remove('active');
+          toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
+    });
+  });
+</script>

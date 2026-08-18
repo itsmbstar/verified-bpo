@@ -1,10 +1,11 @@
-<%- include('head', { 
-    title: 'About VerifiedBPO - India\'s Trusted BPO Job Portal',
-    metaDescription: 'Learn about VerifiedBPO. We connect job seekers with BPO companies through direct HR contact. 100% free, verified, and transparent.',
-    metaKeywords: 'about, BPO jobs, verified jobs, direct HR, career portal'
+<%- include('partials/head', { 
+  title: 'About VerifiedBPO - India\'s Trusted BPO Job Portal',
+  description: 'Learn about VerifiedBPO. We connect job seekers with BPO companies through direct HR contact. 100% free, verified, and transparent.',
+  keywords: 'about, BPO jobs, verified jobs, direct HR, career portal',
+  currentPath: '/about'
 }) %>
 
-<%- include('navbar') %>
+<%- include('partials/navbar') %>
 
 <div class="container content-page">
     <h1>About VerifiedBPO</h1>
@@ -39,4 +40,4 @@
     <p><strong>Have questions?</strong> Reach out to us via our <a href="/contact">Contact page</a>.</p>
 </div>
 
-<%- include('footer') %>
+<%- include('partials/footer') %>

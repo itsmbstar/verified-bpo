@@ -1,0 +1,272 @@
+<%- include('partials/head', { 
+  title: 'Page Not Found | VerifiedBPO',
+  description: 'The page you are looking for could not be found. Browse BPO jobs, walk-in interviews, and career resources on VerifiedBPO.',
+  keywords: '404, page not found, BPO jobs, VerifiedBPO',
+  canonicalUrl: siteUrl + '/404',
+  ogTitle: 'Page Not Found - VerifiedBPO',
+  ogDescription: 'The page you are looking for could not be found. Explore BPO jobs and career opportunities.',
+  noIndex: true,
+  currentPath: currentPath || '/404'
+}) %>
+
+<%- include('partials/navbar') %>
+
+<main>
+  <section class="error-page">
+    <div class="container">
+      <div class="error-content">
+        <div class="error-code">
+          <span class="code-4">4</span>
+          <span class="code-0">
+            <i class="fas fa-compass"></i>
+          </span>
+          <span class="code-4">4</span>
+        </div>
+        <h1>Page Not Found</h1>
+        <p class="error-message">
+          The page you are looking for doesn't exist or has been moved.
+        </p>
+        <div class="error-actions">
+          <a href="/" class="btn btn-primary">
+            <i class="fas fa-home"></i> Go Home
+          </a>
+          <a href="/jobs" class="btn btn-secondary">
+            <i class="fas fa-briefcase"></i> Browse Jobs
+          </a>
+          <a href="/walk-in-jobs" class="btn btn-secondary">
+            <i class="fas fa-door-open"></i> Walk-in Drives
+          </a>
+        </div>
+        
+        <!-- Quick Links -->
+        <div class="error-quick-links">
+          <span class="quick-links-label"><i class="fas fa-arrow-right"></i> Quick links:</span>
+          <a href="/blog">Blog</a>
+          <a href="/about">About</a>
+          <a href="/contact">Contact</a>
+          <a href="/sitemap.xml">Sitemap</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+
+<!-- ========================================
+     STYLES
+     ======================================== -->
+<style>
+  /* ========================================
+     ERROR PAGE
+     ======================================== */
+
+  .error-page {
+    padding: 60px 0 80px;
+    min-height: 60vh;
+    display: flex;
+    align-items: center;
+  }
+
+  .error-content {
+    text-align: center;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .error-code {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-size: 120px;
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 20px;
+    color: #0f172a;
+  }
+
+  .code-4 {
+    color: #0f172a;
+    text-shadow: 0 4px 20px rgba(15, 23, 42, 0.1);
+  }
+
+  .code-0 {
+    color: #0066cc;
+    position: relative;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  .code-0 i {
+    font-size: 90px;
+    display: block;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .error-content h1 {
+    font-size: 32px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 12px;
+    letter-spacing: -0.5px;
+  }
+
+  .error-message {
+    font-size: 18px;
+    color: #64748b;
+    margin: 0 0 32px;
+    line-height: 1.7;
+  }
+
+  .error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    justify-content: center;
+    margin-bottom: 30px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    border: none;
+    border-radius: 8px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.3s ease;
+  }
+
+  .btn-primary {
+    background: #0066cc;
+    color: white;
+  }
+
+  .btn-primary:hover {
+    background: #0052a3;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3);
+  }
+
+  .btn-secondary {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #e2e8f0;
+  }
+
+  .btn-secondary:hover {
+    background: #e2e8f0;
+  }
+
+  .error-quick-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px 16px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+  }
+
+  .quick-links-label {
+    font-size: 14px;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .quick-links-label i {
+    color: #94a3b8;
+  }
+
+  .error-quick-links a {
+    color: #0066cc;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.2s ease;
+  }
+
+  .error-quick-links a:hover {
+    color: #0052a3;
+    text-decoration: underline;
+  }
+
+  /* ========================================
+     RESPONSIVE
+     ======================================== */
+
+  @media (max-width: 768px) {
+    .error-page {
+      padding: 40px 0 60px;
+    }
+
+    .error-code {
+      font-size: 80px;
+    }
+
+    .code-0 i {
+      font-size: 60px;
+    }
+
+    .error-content h1 {
+      font-size: 26px;
+    }
+
+    .error-message {
+      font-size: 16px;
+    }
+
+    .error-actions {
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .error-actions .btn {
+      width: 100%;
+      max-width: 280px;
+      justify-content: center;
+    }
+
+    .error-quick-links {
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .quick-links-label {
+      margin-bottom: 4px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .error-code {
+      font-size: 60px;
+      gap: 4px;
+    }
+
+    .code-0 i {
+      font-size: 44px;
+    }
+
+    .error-content h1 {
+      font-size: 22px;
+    }
+
+    .error-message {
+      font-size: 15px;
+    }
+
+    .btn {
+      font-size: 14px;
+      padding: 10px 20px;
+    }
+  }
+</style>

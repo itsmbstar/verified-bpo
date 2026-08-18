@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><%= title %></title>
+    <meta name="description" content="<%= metaDescription %>">
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <%- include('../navbar') %>
+
+    <section class="filters" style="padding-top: 20px;">
+        <div class="filters-grid">
+            <div class="filter-group">
+                <label>Job Type</label>
+                <select id="voiceType" onchange="applyFilter()">
+                    <option value="">All Types</option>
+                    <option value="voice" <%= filters.voiceType === 'voice' ? 'selected' : '' %>>Voice</option>
+                    <option value="non-voice" <%= filters.voiceType === 'non-voice' ? 'selected' : '' %>>Non-Voice</option>
+                    <option value="semi-voice" <%= filters.voiceType === 'semi-voice' ? 'selected' : '' %>>Semi-Voice</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Mode</label>
+                <select id="workMode" onchange="applyFilter()">
+                    <option value="">All Modes</option>
+                    <option value="wfh" <%= filters.workMode === 'wfh' ? 'selected' : '' %>>Work from Home</option>
+                    <option value="onsite" <%= filters.workMode === 'onsite' ? 'selected' : '' %>>On-Site</option>
+                    <option value="hybrid" <%= filters.workMode === 'hybrid' ? 'selected' : '' %>>Hybrid</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Shift</label>
+                <select id="shiftType" onchange="applyFilter()">
+                    <option value="">All Shifts</option>
+                    <option value="day" <%= filters.shiftType === 'day' ? 'selected' : '' %>>Day</option>
+                    <option value="night" <%= filters.shiftType === 'night' ? 'selected' : '' %>>Night</option>
+                    <option value="rotational" <%= filters.shiftType === 'rotational' ? 'selected' : '' %>>Rotational</option>
+                </select>
+            </div>
+            <div class="filter-group">
+                <label>Location</label>
+                <select id="city" onchange="applyFilter()">
+                    <option value="">All Cities</option>
+                    <% cities.forEach(c => { %>
+                        <option value="<%= c.slug %>"><%= c.name %></option>
+                    <% }) %>
+                </select>
+            </div>
+        </div>
+    </section>
+
+    <section class="section">
+        <div class="container">
+            <div class="section-title">
+                <h2><%= category %> Jobs</h2>
+                <p>Showing <strong><%= jobs.length %></strong> verified opportunities with direct HR contact</p>
+            </div>
+
+            <% if (jobs.length > 0) { %>
+                <div class="jobs-grid">
+                    <% jobs.forEach(job => { %>
+                        <div class="job-card">
+                            <div class="job-header">
+                                <div class="job-title"><%= job.jobRole %></div>
+                                <div class="job-company"><%= job.companyName %></div>
+                            </div>
+                            <div class="job-badges">
+                                <span class="badge"><%= job.voiceType %></span>
+                                <span class="badge"><%= job.workMode %></span>
+                                <span class="badge"><%= job.shiftType %></span>
+                            </div>
+                            <div class="job-meta">
+                                <div class="meta-item">📍 <%= job.workLocation %></div>
+                                <div class="meta-item">💰 <%= job.package %></div>
+                                <div class="meta-item">👤 <%= job.experience %></div>
+                            </div>
+                            <div class="job-actions">
+                                <a href="/job/<%= job.id %>" class="btn btn-secondary">Details</a>
+                                <a href="/job/<%= job.id %>" class="btn btn-primary">Contact HR</a>
+                            </div>
+                        </div>
+                    <% }) %>
+                </div>
+            <% } else { %>
+                <div class="no-jobs">
+                    <div class="no-jobs-icon">🔍</div>
+                    <h3>No <%= category %> jobs found</h3>
+                    <p>Try adjusting your filters</p>
+                </div>
+            <% } %>
+        </div>
+    </section>
+
+    <%- include('../footer') %>
+
+    <script>
+        function applyFilter() {
+            let url = '/jobs/category/<%= category %>?';
+            const v = document.getElementById('voiceType').value;
+            const m = document.getElementById('workMode').value;
+            const s = document.getElementById('shiftType').value;
+            const c = document.getElementById('city').value;
+            if (v) url += 'voiceType=' + v + '&';
+            if (m) url += 'workMode=' + m + '&';
+            if (s) url += 'shiftType=' + s + '&';
+            if (c) url += 'city=' + c;
+            window.location.href = url;
+        }
+    </script>
+</body>
+</html>

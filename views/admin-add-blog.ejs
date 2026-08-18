@@ -1,82 +1,104 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Write Blog Post - Admin</title>
-    <link rel="stylesheet" href="/css/style.css">
-</head>
-<body>
-    <%- include('navbar') %>
+<%- include('partials/head', { 
+  title: 'Write Blog Post - Admin | VerifiedBPO',
+  description: 'Add a new blog post',
+  noIndex: true,
+  currentPath: '/admin/blog/add'
+}) %>
 
-    <section class="section">
-        <div class="container" style="max-width: 600px;">
-            <h1 style="font-size: 24px; font-weight: 700; margin-bottom: 24px;">Write Blog Post</h1>
+<%- include('partials/navbar') %>
 
-            <form id="blogForm" style="background: #F9FAFB; padding: 24px; border-radius: 6px;">
-                <div class="form-group">
-                    <label>Title *</label>
-                    <input type="text" name="title" required placeholder="Blog post title">
-                </div>
+<style>
+  .admin-form-container { max-width: 800px; margin: 40px auto; padding: 0 20px; }
+  .admin-form { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; }
+  .admin-form h1 { color: #0F172A; margin-bottom: 10px; }
+  .admin-form .subtitle { color: #6b7280; margin-bottom: 30px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .form-group { margin-bottom: 20px; }
+  .form-group.full-width { grid-column: 1 / -1; }
+  .form-group label { display: block; font-weight: 600; color: #0F172A; margin-bottom: 6px; font-size: 14px; }
+  .form-group label .required { color: #ef4444; }
+  .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; background: #fafafa; }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus { outline: none; border-color: #F97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.1); background: white; }
+  .form-group textarea { resize: vertical; min-height: 100px; }
+  .form-group .help-text { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .form-actions { grid-column: 1 / -1; display: flex; gap: 15px; margin-top: 10px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
+  .btn-submit { background: #F97316; color: white; padding: 12px 40px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+  .btn-submit:hover { background: #ea580c; }
+  .btn-cancel { background: #f3f4f6; color: #374151; padding: 12px 30px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center; transition: background 0.2s; }
+  .btn-cancel:hover { background: #e5e7eb; }
+  .checkbox-group { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
+  .checkbox-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+  .checkbox-group label { margin: 0; cursor: pointer; }
+  @media (max-width: 768px) { .form-grid { grid-template-columns: 1fr; } .admin-form { padding: 20px; } .form-actions { flex-direction: column; } .btn-submit, .btn-cancel { width: 100%; text-align: center; } }
+</style>
 
-                <div class="form-group">
-                    <label>Category</label>
-                    <select name="category">
-                        <option value="Career">Career</option>
-                        <option value="Salary">Salary</option>
-                        <option value="Interview">Interview</option>
-                        <option value="Tips">Tips</option>
-                    </select>
-                </div>
+<div class="admin-form-container">
+  <div class="admin-form">
+    <h1>📝 Write Blog Post</h1>
+    <p class="subtitle">Create a new blog post with SEO optimization</p>
 
-                <div class="form-group">
-                    <label>Content *</label>
-                    <textarea name="content" required placeholder="Write your post..." rows="10"></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label>Excerpt</label>
-                    <textarea name="excerpt" placeholder="Brief summary..." rows="3"></textarea>
-                </div>
-
-                <hr style="margin: 20px 0; border: none; border-top: 1px solid #E5E7EB;">
-                <h2 style="font-size: 16px; font-weight: 700; margin-bottom: 16px;">🔍 SEO Details</h2>
-
-                <div class="form-group">
-                    <label>SEO Title</label>
-                    <input type="text" name="seoTitle" placeholder="Title for search engines">
-                </div>
-
-                <div class="form-group">
-                    <label>Meta Description</label>
-                    <textarea name="seoDescription" placeholder="Description for Google" rows="2"></textarea>
-                </div>
-
-                <div class="form-group">
-                    <label>Keywords</label>
-                    <input type="text" name="seoKeywords" placeholder="keyword1, keyword2">
-                </div>
-
-                <button type="submit" class="btn btn-primary" style="width: 100%; padding: 12px;">Publish Post</button>
-            </form>
+    <form method="POST" action="/admin/blog/add">
+      <div class="form-grid">
+        <!-- Title -->
+        <div class="form-group full-width">
+          <label>Title <span class="required">*</span></label>
+          <input type="text" name="title" required placeholder="Enter blog post title">
         </div>
-    </section>
 
-    <%- include('footer') %>
+        <!-- Category -->
+        <div class="form-group">
+          <label>Category <span class="required">*</span></label>
+          <select name="category" required>
+            <option value="Career">Career</option>
+            <option value="Salary">Salary</option>
+            <option value="Interview">Interview</option>
+            <option value="Tips">Tips</option>
+          </select>
+        </div>
 
-    <script>
-        document.getElementById('blogForm').addEventListener('submit', async e => {
-            e.preventDefault();
-            const data = Object.fromEntries(new FormData(e.target));
-            const res = await fetch('/api/admin/blog', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-            const result = await res.json();
-            alert(result.message);
-            if (result.success) window.location.href = '/admin/blog';
-        });
-    </script>
-</body>
-</html>
+        <!-- Excerpt -->
+        <div class="form-group">
+          <label>Excerpt</label>
+          <textarea name="excerpt" rows="3" placeholder="Brief summary for search engines and social media"></textarea>
+        </div>
+
+        <!-- Content -->
+        <div class="form-group full-width">
+          <label>Content <span class="required">*</span></label>
+          <textarea name="content" required rows="12" placeholder="Write your blog post content here..."></textarea>
+          <div class="help-text">HTML tags are allowed. Use headings, lists, and paragraphs.</div>
+        </div>
+
+        <!-- SEO Details -->
+        <div class="form-group full-width" style="margin-top: 10px; padding-top: 16px; border-top: 1px solid #E5E7EB;">
+          <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 16px;">🔍 SEO Settings</h3>
+        </div>
+
+        <div class="form-group">
+          <label>SEO Title</label>
+          <input type="text" name="seoTitle" placeholder="Optional title for search engines">
+          <div class="help-text">Leave blank to use the main title</div>
+        </div>
+
+        <div class="form-group">
+          <label>Meta Description</label>
+          <textarea name="seoDescription" rows="2" placeholder="Description for Google search results"></textarea>
+        </div>
+
+        <div class="form-group full-width">
+          <label>Keywords</label>
+          <input type="text" name="seoKeywords" placeholder="keyword1, keyword2, keyword3">
+          <div class="help-text">Comma separated</div>
+        </div>
+
+        <!-- Actions -->
+        <div class="form-actions">
+          <button type="submit" class="btn-submit">✅ Publish Post</button>
+          <a href="/admin/blog" class="btn-cancel">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

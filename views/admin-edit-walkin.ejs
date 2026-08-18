@@ -1,0 +1,170 @@
+<%- include('partials/head', { 
+  title: 'Edit Walk-in Drive - Admin Panel | VerifiedBPO',
+  description: 'Edit walk-in drive details',
+  noIndex: true,
+  currentPath: '/admin/walkins/edit'
+}) %>
+
+<%- include('partials/navbar') %>
+
+<style>
+  .admin-form-container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+  .admin-form { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; }
+  .admin-form h1 { color: #0F172A; margin-bottom: 10px; }
+  .admin-form .subtitle { color: #6b7280; margin-bottom: 30px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .form-group { margin-bottom: 20px; }
+  .form-group.full-width { grid-column: 1 / -1; }
+  .form-group label { display: block; font-weight: 600; color: #0F172A; margin-bottom: 6px; font-size: 14px; }
+  .form-group label .required { color: #ef4444; }
+  .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; background: #fafafa; }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus { outline: none; border-color: #F97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.1); background: white; }
+  .form-group textarea { resize: vertical; min-height: 100px; }
+  .form-group .help-text { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .form-actions { grid-column: 1 / -1; display: flex; gap: 15px; margin-top: 10px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
+  .btn-submit { background: #F97316; color: white; padding: 12px 40px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+  .btn-submit:hover { background: #ea580c; }
+  .btn-cancel { background: #f3f4f6; color: #374151; padding: 12px 30px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center; transition: background 0.2s; }
+  .btn-cancel:hover { background: #e5e7eb; }
+  .checkbox-group { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
+  .checkbox-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+  .checkbox-group label { margin: 0; cursor: pointer; }
+  .form-group .current-value { font-size: 12px; color: #6b7280; background: #f3f4f6; padding: 4px 10px; border-radius: 4px; display: inline-block; margin-top: 4px; }
+  @media (max-width: 768px) { .form-grid { grid-template-columns: 1fr; } .admin-form { padding: 20px; } .form-actions { flex-direction: column; } .btn-submit, .btn-cancel { width: 100%; text-align: center; } }
+</style>
+
+<div class="admin-form-container">
+  <div class="admin-form">
+    <h1>✏️ Edit Walk-in Drive</h1>
+    <p class="subtitle">Update the walk-in drive details below</p>
+
+    <form method="POST" action="/admin/walkins/edit/<%= walkin.id %>">
+      <div class="form-grid">
+        <!-- Walk-in Title -->
+        <div class="form-group">
+          <label>Walk-in Title <span class="required">*</span></label>
+          <input type="text" name="title" required value="<%= walkin.title %>">
+        </div>
+        <!-- Company Name -->
+        <div class="form-group">
+          <label>Company Name <span class="required">*</span></label>
+          <input type="text" name="companyName" required value="<%= walkin.companyName %>">
+        </div>
+        <!-- Company Logo URL -->
+        <div class="form-group">
+          <label>Company Logo URL</label>
+          <input type="url" name="companyLogo" value="<%= walkin.companyLogo || '' %>">
+          <div class="help-text">Direct URL to company logo image (optional)</div>
+        </div>
+        <!-- Role -->
+        <div class="form-group">
+          <label>Role / Position <span class="required">*</span></label>
+          <input type="text" name="role" required value="<%= walkin.role %>">
+        </div>
+        <!-- Date -->
+        <div class="form-group">
+          <label>Walk-in Date <span class="required">*</span></label>
+          <input type="date" name="date" required value="<%= new Date(walkin.dateTimestamp).toISOString().split('T')[0] %>">
+        </div>
+        <!-- Time -->
+        <div class="form-group">
+          <label>Time <span class="required">*</span></label>
+          <input type="text" name="time" value="<%= walkin.time || '10:00 AM - 4:00 PM' %>">
+        </div>
+        <!-- Venue -->
+        <div class="form-group full-width">
+          <label>Venue <span class="required">*</span></label>
+          <textarea name="venue" required><%= walkin.venue %></textarea>
+        </div>
+        <!-- City -->
+        <div class="form-group">
+          <label>City <span class="required">*</span></label>
+          <select name="city" required>
+            <option value="">Select City</option>
+            <% if (typeof cities !== 'undefined' && cities) { %>
+              <% cities.forEach(city => { %>
+                <option value="<%= city.name %>" <%= walkin.city === city.name ? 'selected' : '' %>><%= city.name %></option>
+              <% }) %>
+            <% } else { %>
+              <option value="Mumbai" <%= walkin.city === 'Mumbai' ? 'selected' : '' %>>Mumbai</option>
+              <option value="Bangalore" <%= walkin.city === 'Bangalore' ? 'selected' : '' %>>Bangalore</option>
+              <option value="Pune" <%= walkin.city === 'Pune' ? 'selected' : '' %>>Pune</option>
+              <option value="Hyderabad" <%= walkin.city === 'Hyderabad' ? 'selected' : '' %>>Hyderabad</option>
+              <option value="Chennai" <%= walkin.city === 'Chennai' ? 'selected' : '' %>>Chennai</option>
+              <option value="Delhi" <%= walkin.city === 'Delhi' ? 'selected' : '' %>>Delhi</option>
+              <option value="Kolkata" <%= walkin.city === 'Kolkata' ? 'selected' : '' %>>Kolkata</option>
+              <option value="Ahmedabad" <%= walkin.city === 'Ahmedabad' ? 'selected' : '' %>>Ahmedabad</option>
+              <option value="Noida" <%= walkin.city === 'Noida' ? 'selected' : '' %>>Noida</option>
+              <option value="Gurgaon" <%= walkin.city === 'Gurgaon' ? 'selected' : '' %>>Gurgaon</option>
+            <% } %>
+          </select>
+        </div>
+        <!-- Experience -->
+        <div class="form-group">
+          <label>Experience Required</label>
+          <input type="text" name="experience" value="<%= walkin.experience || '' %>">
+        </div>
+        <!-- Qualification -->
+        <div class="form-group">
+          <label>Qualification <span class="required">*</span></label>
+          <input type="text" name="qualification" required value="<%= walkin.qualification || '' %>">
+        </div>
+        <!-- Package -->
+        <div class="form-group">
+          <label>Salary Package</label>
+          <input type="text" name="package" value="<%= walkin.package || '' %>">
+        </div>
+        <!-- Skills -->
+        <div class="form-group full-width">
+          <label>Skills Required <span class="required">*</span></label>
+          <input type="text" name="skills" value="<%= walkin.skills || '' %>">
+          <div class="help-text">Comma separated</div>
+        </div>
+        <!-- Description -->
+        <div class="form-group full-width">
+          <label>Description <span class="required">*</span></label>
+          <textarea name="description" required><%= walkin.description || '' %></textarea>
+        </div>
+        <!-- HR Contact Name -->
+        <div class="form-group">
+          <label>HR Contact Name <span class="required">*</span></label>
+          <input type="text" name="contactName" required value="<%= walkin.contactName || 'HR Team' %>">
+        </div>
+        <!-- HR Phone -->
+        <div class="form-group">
+          <label>HR Contact Phone <span class="required">*</span></label>
+          <input type="tel" name="contactPhone" required value="<%= walkin.contactPhone || '' %>">
+        </div>
+        <!-- HR Email -->
+        <div class="form-group">
+          <label>HR Contact Email <span class="required">*</span></label>
+          <input type="email" name="contactEmail" required value="<%= walkin.contactEmail || '' %>">
+        </div>
+        <!-- WhatsApp -->
+        <div class="form-group">
+          <label>WhatsApp Number <span class="required">*</span></label>
+          <input type="tel" name="whatsappNumber" required value="<%= walkin.whatsappNumber || walkin.contactPhone || '' %>">
+        </div>
+        <!-- Documents -->
+        <div class="form-group full-width">
+          <label>Documents to Bring <span class="required">*</span></label>
+          <textarea name="documents" required><%= walkin.documents || '' %></textarea>
+        </div>
+        <!-- Verified -->
+        <div class="form-group">
+          <div class="checkbox-group">
+            <input type="checkbox" name="verified" value="on" <%= walkin.verified ? 'checked' : '' %>>
+            <label>Verified by VerifiedBPO</label>
+          </div>
+        </div>
+        <!-- Form Actions -->
+        <div class="form-actions">
+          <button type="submit" class="btn-submit">✅ Update Walk-in Drive</button>
+          <a href="/admin/walkins" class="btn-cancel">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<%- include('partials/footer') %>

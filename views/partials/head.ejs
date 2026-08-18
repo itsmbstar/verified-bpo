@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- ===== DYNAMIC SEO TITLE ===== -->
+    <title><%= typeof title !== 'undefined' && title ? title : 'VerifiedBPO - India\'s Trusted BPO Job Portal' %></title>
+    
+    <!-- ===== DYNAMIC META DESCRIPTION ===== -->
+    <meta name="description" content="<%= typeof description !== 'undefined' && description ? description : 'Find verified BPO jobs with direct HR contact. Voice, non-voice, work from home, night shift. 100% free, no scams.' %>">
+    
+    <!-- ===== DYNAMIC META KEYWORDS ===== -->
+    <meta name="keywords" content="<%= typeof keywords !== 'undefined' && keywords ? keywords : 'BPO jobs, call center jobs, direct HR, work from home, voice jobs, non-voice jobs' %>">
+    
+    <!-- ===== ROBOTS ===== -->
+    <meta name="robots" content="<%= typeof noIndex !== 'undefined' && noIndex ? 'noindex, nofollow' : 'index, follow' %>">
+    
+    <!-- ===== FAVICON ===== -->
+    <link rel="icon" type="image/png" href="/fevicon.png">
+    <link rel="shortcut icon" type="image/png" href="/fevicon.png">
+    <link rel="apple-touch-icon" href="/fevicon.png">
+    
+    <!-- ===== CANONICAL URL ===== -->
+    <link rel="canonical" href="<%= typeof canonicalUrl !== 'undefined' && canonicalUrl ? canonicalUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://verifiedbpo.com' + (currentPath || '')) %>">
+    
+    <!-- ===== OPEN GRAPH ===== -->
+    <meta property="og:title" content="<%= typeof ogTitle !== 'undefined' && ogTitle ? ogTitle : (typeof title !== 'undefined' && title ? title : 'VerifiedBPO - BPO Jobs with Direct HR Contact') %>">
+    <meta property="og:description" content="<%= typeof ogDescription !== 'undefined' && ogDescription ? ogDescription : (typeof description !== 'undefined' && description ? description : 'Find verified BPO jobs with direct HR contact. 100% free, no scams.') %>">
+    <meta property="og:type" content="<%= typeof ogType !== 'undefined' ? ogType : 'website' %>">
+    <meta property="og:url" content="<%= typeof ogUrl !== 'undefined' && ogUrl ? ogUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://verifiedbpo.com' + (currentPath || '')) %>">
+    <meta property="og:image" content="<%= typeof ogImage !== 'undefined' && ogImage ? ogImage : 'https://verifiedbpo.com/VERIFIEDBPO.png' %>">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="VerifiedBPO">
+    <meta property="og:locale" content="en_IN">
+    
+    <!-- ===== TWITTER CARD ===== -->
+    <meta name="twitter:card" content="<%= typeof twitterCard !== 'undefined' ? twitterCard : 'summary_large_image' %>">
+    <meta name="twitter:title" content="<%= typeof twitterTitle !== 'undefined' && twitterTitle ? twitterTitle : (typeof title !== 'undefined' && title ? title : 'VerifiedBPO - BPO Jobs with Direct HR Contact') %>">
+    <meta name="twitter:description" content="<%= typeof twitterDescription !== 'undefined' && twitterDescription ? twitterDescription : (typeof description !== 'undefined' && description ? description : 'Find verified BPO jobs with direct HR contact. 100% free, no scams.') %>">
+    <meta name="twitter:image" content="<%= typeof twitterImage !== 'undefined' && twitterImage ? twitterImage : 'https://verifiedbpo.com/VERIFIEDBPO.png' %>">
+    <meta name="twitter:site" content="@VerifiedBPO">
+    
+    <!-- ===== FONT AWESOME ===== -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    
+    <!-- ===== GOOGLE FONTS ===== -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- ===== MAIN CSS ===== -->
+    <link rel="stylesheet" href="/css/style.css">
+    
+    <!-- ===== SCHEMA MARKUP ===== -->
+    <% if (typeof jobSchema !== 'undefined' && jobSchema) { %>
+    <script type="application/ld+json">
+        <%- jobSchema %>
+    </script>
+    <% } %>
+    
+    <% if (typeof blogSchema !== 'undefined' && blogSchema) { %>
+    <script type="application/ld+json">
+        <%- blogSchema %>
+    </script>
+    <% } %>
+    
+    <!-- ===== VERIFICATION ===== -->
+    <meta name="google-site-verification" content="<%= process.env.GOOGLE_SITE_VERIFICATION || '' %>">
+</head>
+<body>

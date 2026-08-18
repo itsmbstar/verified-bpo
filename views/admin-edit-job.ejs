@@ -1,379 +1,164 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Job - Admin Panel</title>
-    <link rel="stylesheet" href="/css/style.css">
-    <style>
-        .admin-form-container {
-            max-width: 900px;
-            margin: 40px auto;
-            padding: 0 20px;
-        }
+<%- include('partials/head', { 
+  title: 'Edit Job - Admin Panel | VerifiedBPO',
+  description: 'Edit job listing',
+  noIndex: true,
+  currentPath: '/admin/jobs/edit'
+}) %>
 
-        .admin-form {
-            background: white;
-            padding: 30px;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-            border: 1px solid #e5e7eb;
-        }
+<%- include('partials/navbar') %>
 
-        .admin-form h1 {
-            color: #0F172A;
-            margin-bottom: 10px;
-        }
+<style>
+  .admin-form-container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+  .admin-form { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; }
+  .admin-form h1 { color: #0F172A; margin-bottom: 10px; }
+  .admin-form .subtitle { color: #6b7280; margin-bottom: 30px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .form-group { margin-bottom: 20px; }
+  .form-group.full-width { grid-column: 1 / -1; }
+  .form-group label { display: block; font-weight: 600; color: #0F172A; margin-bottom: 6px; font-size: 14px; }
+  .form-group label .required { color: #ef4444; }
+  .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; background: #fafafa; }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus { outline: none; border-color: #F97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.1); background: white; }
+  .form-group textarea { resize: vertical; min-height: 100px; }
+  .form-group .help-text { font-size: 12px; color: #6b7280; margin-top: 4px; }
+  .form-actions { grid-column: 1 / -1; display: flex; gap: 15px; margin-top: 10px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
+  .btn-submit { background: #F97316; color: white; padding: 12px 40px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+  .btn-submit:hover { background: #ea580c; }
+  .btn-cancel { background: #f3f4f6; color: #374151; padding: 12px 30px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center; transition: background 0.2s; }
+  .btn-cancel:hover { background: #e5e7eb; }
+  .checkbox-group { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
+  .checkbox-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
+  .checkbox-group label { margin: 0; cursor: pointer; }
+  .form-group .current-value { font-size: 12px; color: #6b7280; background: #f3f4f6; padding: 4px 10px; border-radius: 4px; display: inline-block; margin-top: 4px; }
+  @media (max-width: 768px) { .form-grid { grid-template-columns: 1fr; } .admin-form { padding: 20px; } .form-actions { flex-direction: column; } .btn-submit, .btn-cancel { width: 100%; text-align: center; } }
+</style>
 
-        .admin-form .subtitle {
-            color: #6b7280;
-            margin-bottom: 30px;
-        }
+<div class="admin-form-container">
+  <div class="admin-form">
+    <h1>✏️ Edit Job</h1>
+    <p class="subtitle">Update the job details below</p>
 
-        .form-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 20px;
-        }
-
-        .form-group {
-            margin-bottom: 20px;
-        }
-
-        .form-group.full-width {
-            grid-column: 1 / -1;
-        }
-
-        .form-group label {
-            display: block;
-            font-weight: 600;
-            color: #0F172A;
-            margin-bottom: 6px;
-            font-size: 14px;
-        }
-
-        .form-group label .required {
-            color: #ef4444;
-        }
-
-        .form-group input,
-        .form-group textarea,
-        .form-group select {
-            width: 100%;
-            padding: 10px 14px;
-            border: 1px solid #d1d5db;
-            border-radius: 8px;
-            font-size: 14px;
-            transition: border-color 0.2s;
-            background: #fafafa;
-        }
-
-        .form-group input:focus,
-        .form-group textarea:focus,
-        .form-group select:focus {
-            outline: none;
-            border-color: #F97316;
-            box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.1);
-            background: white;
-        }
-
-        .form-group textarea {
-            resize: vertical;
-            min-height: 100px;
-        }
-
-        .form-group .help-text {
-            font-size: 12px;
-            color: #6b7280;
-            margin-top: 4px;
-        }
-
-        .form-actions {
-            grid-column: 1 / -1;
-            display: flex;
-            gap: 15px;
-            margin-top: 10px;
-            padding-top: 20px;
-            border-top: 1px solid #e5e7eb;
-        }
-
-        .btn-submit {
-            background: #F97316;
-            color: white;
-            padding: 12px 40px;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            transition: background 0.2s;
-        }
-
-        .btn-submit:hover {
-            background: #ea580c;
-        }
-
-        .btn-cancel {
-            background: #f3f4f6;
-            color: #374151;
-            padding: 12px 30px;
-            border: none;
-            border-radius: 8px;
-            font-size: 16px;
-            font-weight: 600;
-            cursor: pointer;
-            text-decoration: none;
-            text-align: center;
-            transition: background 0.2s;
-        }
-
-        .btn-cancel:hover {
-            background: #e5e7eb;
-        }
-
-        .checkbox-group {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            padding-top: 8px;
-        }
-
-        .checkbox-group input[type="checkbox"] {
-            width: 18px;
-            height: 18px;
-            cursor: pointer;
-        }
-
-        .checkbox-group label {
-            margin: 0;
-            cursor: pointer;
-        }
-
-        .form-group .current-value {
-            font-size: 12px;
-            color: #6b7280;
-            background: #f3f4f6;
-            padding: 4px 10px;
-            border-radius: 4px;
-            display: inline-block;
-            margin-top: 4px;
-        }
-
-        @media (max-width: 768px) {
-            .form-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .admin-form {
-                padding: 20px;
-            }
-
-            .form-actions {
-                flex-direction: column;
-            }
-
-            .btn-submit,
-            .btn-cancel {
-                width: 100%;
-                text-align: center;
-            }
-        }
-    </style>
-</head>
-<body>
-    <%- include('navbar.ejs') %>
-
-    <div class="admin-form-container">
-        <div class="admin-form">
-            <h1>✏️ Edit Job</h1>
-            <p class="subtitle">Update the job details below</p>
-
-            <form id="editJobForm" onsubmit="updateJob(event)">
-                <div class="form-grid">
-                    <!-- Job Role -->
-                    <div class="form-group">
-                        <label>Job Role <span class="required">*</span></label>
-                        <input type="text" id="jobRole" name="jobRole" required value="<%= job.jobRole %>">
-                    </div>
-
-                    <!-- Company Name -->
-                    <div class="form-group">
-                        <label>Company Name <span class="required">*</span></label>
-                        <input type="text" id="companyName" name="companyName" required value="<%= job.companyName %>">
-                    </div>
-
-                    <!-- Location -->
-                    <div class="form-group">
-                        <label>Work Location <span class="required">*</span></label>
-                        <input type="text" id="workLocation" name="workLocation" required value="<%= job.workLocation %>">
-                    </div>
-
-                    <!-- Job Type -->
-                    <div class="form-group">
-                        <label>Job Type</label>
-                        <select id="jobType" name="jobType">
-                            <option value="Full-Time" <%= job.jobType === 'Full-Time' ? 'selected' : '' %>>Full-Time</option>
-                            <option value="Part-Time" <%= job.jobType === 'Part-Time' ? 'selected' : '' %>>Part-Time</option>
-                            <option value="Contract" <%= job.jobType === 'Contract' ? 'selected' : '' %>>Contract</option>
-                            <option value="Internship" <%= job.jobType === 'Internship' ? 'selected' : '' %>>Internship</option>
-                        </select>
-                    </div>
-
-                    <!-- Experience -->
-                    <div class="form-group">
-                        <label>Experience Required</label>
-                        <input type="text" id="experience" name="experience" value="<%= job.experience || '' %>">
-                    </div>
-
-                    <!-- ✅ FIX: Qualification Field -->
-                    <div class="form-group">
-                        <label>Qualification <span class="required">*</span></label>
-                        <input type="text" id="qualification" name="qualification" required value="<%= job.qualification || '' %>">
-                        <div class="help-text">Minimum qualification required for this role</div>
-                    </div>
-
-                    <!-- Package -->
-                    <div class="form-group">
-                        <label>Salary Package</label>
-                        <input type="text" id="package" name="package" value="<%= job.package || '' %>">
-                    </div>
-
-                    <!-- ✅ FIX: Skills Field -->
-                    <div class="form-group full-width">
-                        <label>Skills Required <span class="required">*</span></label>
-                        <input type="text" id="skills" name="skills" required value="<%= job.skills || '' %>">
-                        <div class="help-text">Comma separated list of required skills</div>
-                    </div>
-
-                    <!-- Description -->
-                    <div class="form-group full-width">
-                        <label>Job Description <span class="required">*</span></label>
-                        <textarea id="description" name="description" required><%= job.description %></textarea>
-                    </div>
-
-                    <!-- Voice Type -->
-                    <div class="form-group">
-                        <label>Voice Type</label>
-                        <select id="voiceType" name="voiceType">
-                            <option value="voice" <%= job.voiceType === 'voice' ? 'selected' : '' %>>Voice</option>
-                            <option value="non-voice" <%= job.voiceType === 'non-voice' ? 'selected' : '' %>>Non-Voice</option>
-                            <option value="semi-voice" <%= job.voiceType === 'semi-voice' ? 'selected' : '' %>>Semi-Voice</option>
-                        </select>
-                    </div>
-
-                    <!-- Shift Type -->
-                    <div class="form-group">
-                        <label>Shift Type</label>
-                        <select id="shiftType" name="shiftType">
-                            <option value="day" <%= job.shiftType === 'day' ? 'selected' : '' %>>Day</option>
-                            <option value="night" <%= job.shiftType === 'night' ? 'selected' : '' %>>Night</option>
-                            <option value="rotational" <%= job.shiftType === 'rotational' ? 'selected' : '' %>>Rotational</option>
-                        </select>
-                    </div>
-
-                    <!-- Work Mode -->
-                    <div class="form-group">
-                        <label>Work Mode</label>
-                        <select id="workMode" name="workMode">
-                            <option value="wfh" <%= job.workMode === 'wfh' ? 'selected' : '' %>>Work from Home</option>
-                            <option value="onsite" <%= job.workMode === 'onsite' ? 'selected' : '' %>>On-Site</option>
-                            <option value="hybrid" <%= job.workMode === 'hybrid' ? 'selected' : '' %>>Hybrid</option>
-                        </select>
-                    </div>
-
-                    <!-- International -->
-                    <div class="form-group">
-                        <label>International Process</label>
-                        <div class="checkbox-group">
-                            <input type="checkbox" id="international" name="international" <%= job.international ? 'checked' : '' %>>
-                            <label for="international">Yes, this is an international process</label>
-                        </div>
-                    </div>
-
-                    <!-- HR Number -->
-                    <div class="form-group">
-                        <label>HR Phone Number</label>
-                        <input type="tel" id="hrNumber" name="hrNumber" value="<%= job.hrNumber || '' %>">
-                        <div class="help-text">Will be shown as "Click to Call HR" on job page</div>
-                    </div>
-
-                    <!-- HR WhatsApp -->
-                    <div class="form-group">
-                        <label>HR WhatsApp</label>
-                        <input type="tel" id="hrWhatsapp" name="hrWhatsapp" value="<%= job.hrWhatsapp || '' %>">
-                        <div class="help-text">Will open WhatsApp with pre-filled message</div>
-                    </div>
-
-                    <!-- HR Email -->
-                    <div class="form-group">
-                        <label>HR Email</label>
-                        <input type="email" id="hrEmail" name="hrEmail" value="<%= job.hrEmail || '' %>">
-                        <div class="help-text">Will be shown as "Click to Email HR" on job page</div>
-                    </div>
-
-                    <!-- Apply Link -->
-                    <div class="form-group">
-                        <label>Apply Link (if no HR contact)</label>
-                        <input type="url" id="applyLink" name="applyLink" value="<%= job.applyLink || '' %>">
-                        <div class="help-text">Only used if no HR number/email provided</div>
-                    </div>
-
-                    <!-- Form Actions -->
-                    <div class="form-actions">
-                        <button type="submit" class="btn-submit">✅ Update Job</button>
-                        <a href="/admin/jobs" class="btn-cancel">Cancel</a>
-                    </div>
-                </div>
-            </form>
+    <form method="POST" action="/admin/jobs/edit/<%= job.id %>">
+      <div class="form-grid">
+        <!-- Job Role -->
+        <div class="form-group">
+          <label>Job Role <span class="required">*</span></label>
+          <input type="text" name="jobRole" required value="<%= job.jobRole %>">
         </div>
-    </div>
+        <!-- Company Name -->
+        <div class="form-group">
+          <label>Company Name <span class="required">*</span></label>
+          <input type="text" name="companyName" required value="<%= job.companyName %>">
+        </div>
+        <!-- Location -->
+        <div class="form-group">
+          <label>Work Location <span class="required">*</span></label>
+          <input type="text" name="workLocation" required value="<%= job.workLocation %>">
+        </div>
+        <!-- Job Type -->
+        <div class="form-group">
+          <label>Job Type</label>
+          <select name="jobType">
+            <option value="FULL_TIME" <%= job.jobType === 'FULL_TIME' ? 'selected' : '' %>>Full-Time</option>
+            <option value="PART_TIME" <%= job.jobType === 'PART_TIME' ? 'selected' : '' %>>Part-Time</option>
+            <option value="CONTRACT" <%= job.jobType === 'CONTRACT' ? 'selected' : '' %>>Contract</option>
+            <option value="INTERNSHIP" <%= job.jobType === 'INTERNSHIP' ? 'selected' : '' %>>Internship</option>
+          </select>
+        </div>
+        <!-- Experience -->
+        <div class="form-group">
+          <label>Experience Required</label>
+          <input type="text" name="experience" value="<%= job.experience || '' %>">
+        </div>
+        <!-- Qualification -->
+        <div class="form-group">
+          <label>Qualification <span class="required">*</span></label>
+          <input type="text" name="qualification" required value="<%= job.qualification || '' %>">
+          <div class="help-text">Minimum qualification required for this role</div>
+        </div>
+        <!-- Package -->
+        <div class="form-group">
+          <label>Salary Package</label>
+          <input type="text" name="package" value="<%= job.package || '' %>">
+        </div>
+        <!-- Skills -->
+        <div class="form-group full-width">
+          <label>Skills Required <span class="required">*</span></label>
+          <input type="text" name="skills" required value="<%= job.skills || '' %>">
+          <div class="help-text">Comma separated list of required skills</div>
+        </div>
+        <!-- Description -->
+        <div class="form-group full-width">
+          <label>Job Description <span class="required">*</span></label>
+          <textarea name="description" required><%= job.description %></textarea>
+        </div>
+        <!-- Voice Type -->
+        <div class="form-group">
+          <label>Voice Type</label>
+          <select name="voiceType">
+            <option value="voice" <%= job.voiceType === 'voice' ? 'selected' : '' %>>Voice</option>
+            <option value="non-voice" <%= job.voiceType === 'non-voice' ? 'selected' : '' %>>Non-Voice</option>
+            <option value="semi-voice" <%= job.voiceType === 'semi-voice' ? 'selected' : '' %>>Semi-Voice</option>
+          </select>
+        </div>
+        <!-- Shift Type -->
+        <div class="form-group">
+          <label>Shift Type</label>
+          <select name="shiftType">
+            <option value="day" <%= job.shiftType === 'day' ? 'selected' : '' %>>Day</option>
+            <option value="night" <%= job.shiftType === 'night' ? 'selected' : '' %>>Night</option>
+            <option value="rotational" <%= job.shiftType === 'rotational' ? 'selected' : '' %>>Rotational</option>
+          </select>
+        </div>
+        <!-- Work Mode -->
+        <div class="form-group">
+          <label>Work Mode</label>
+          <select name="workMode">
+            <option value="wfh" <%= job.workMode === 'wfh' ? 'selected' : '' %>>Work from Home</option>
+            <option value="onsite" <%= job.workMode === 'onsite' ? 'selected' : '' %>>On-Site</option>
+            <option value="hybrid" <%= job.workMode === 'hybrid' ? 'selected' : '' %>>Hybrid</option>
+          </select>
+        </div>
+        <!-- International -->
+        <div class="form-group">
+          <label>International Process</label>
+          <div class="checkbox-group">
+            <input type="checkbox" name="international" value="on" <%= job.international ? 'checked' : '' %>>
+            <label>Yes, this is an international process</label>
+          </div>
+        </div>
+        <!-- HR Number -->
+        <div class="form-group">
+          <label>HR Phone Number</label>
+          <input type="tel" name="hrNumber" value="<%= job.hrNumber || '' %>">
+          <div class="help-text">Will be shown as "Click to Call HR" on job page</div>
+        </div>
+        <!-- HR WhatsApp -->
+        <div class="form-group">
+          <label>HR WhatsApp</label>
+          <input type="tel" name="hrWhatsapp" value="<%= job.hrWhatsapp || '' %>">
+          <div class="help-text">Will open WhatsApp with pre-filled message</div>
+        </div>
+        <!-- HR Email -->
+        <div class="form-group">
+          <label>HR Email</label>
+          <input type="email" name="hrEmail" value="<%= job.hrEmail || '' %>">
+          <div class="help-text">Will be shown as "Click to Email HR" on job page</div>
+        </div>
+        <!-- Apply Link -->
+        <div class="form-group">
+          <label>Apply Link (if no HR contact)</label>
+          <input type="url" name="applyLink" value="<%= job.applyLink || '' %>">
+          <div class="help-text">Only used if no HR number/email provided</div>
+        </div>
+        <!-- Form Actions -->
+        <div class="form-actions">
+          <button type="submit" class="btn-submit">✅ Update Job</button>
+          <a href="/admin/jobs" class="btn-cancel">Cancel</a>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
 
-    <%- include('footer.ejs') %>
-
-    <script>
-        async function updateJob(e) {
-            e.preventDefault();
-            
-            const form = document.getElementById('editJobForm');
-            const formData = new FormData(form);
-            
-            // Convert to object
-            const jobData = Object.fromEntries(formData);
-            
-            // Convert checkbox
-            jobData.international = document.getElementById('international').checked ? 'on' : '';
-            
-            // Show loading state
-            const submitBtn = form.querySelector('.btn-submit');
-            const originalText = submitBtn.textContent;
-            submitBtn.textContent = '⏳ Updating...';
-            submitBtn.disabled = true;
-
-            try {
-                const jobId = '<%= job.id %>';
-                const response = await fetch(`/api/admin/jobs/${jobId}`, {
-                    method: 'PUT',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify(jobData)
-                });
-
-                const result = await response.json();
-
-                if (result.success) {
-                    alert('✅ Job updated successfully!');
-                    window.location.href = '/admin/jobs';
-                } else {
-                    alert('❌ Error: ' + result.message);
-                    submitBtn.textContent = originalText;
-                    submitBtn.disabled = false;
-                }
-            } catch (error) {
-                console.error('Error:', error);
-                alert('❌ Failed to update job. Please try again.');
-                submitBtn.textContent = originalText;
-                submitBtn.disabled = false;
-            }
-        }
-    </script>
-</body>
-</html>
+<%- include('partials/footer') %>
