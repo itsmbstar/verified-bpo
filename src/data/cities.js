@@ -1,0 +1,35 @@
+// Cities data for the application
+const cities = [
+  { name: 'Mumbai', slug: 'mumbai' },
+  { name: 'Bangalore', slug: 'bangalore' },
+  { name: 'Pune', slug: 'pune' },
+  { name: 'Hyderabad', slug: 'hyderabad' },
+  { name: 'Chennai', slug: 'chennai' },
+  { name: 'Delhi', slug: 'delhi' },
+  { name: 'Kolkata', slug: 'kolkata' },
+  { name: 'Ahmedabad', slug: 'ahmedabad' },
+  { name: 'Gurgaon', slug: 'gurgaon' },
+  { name: 'Noida', slug: 'noida' },
+  { name: 'Jaipur', slug: 'jaipur' },
+  { name: 'Lucknow', slug: 'lucknow' },
+  { name: 'Kochi', slug: 'kochi' },
+  { name: 'Coimbatore', slug: 'coimbatore' },
+  { name: 'Indore', slug: 'indore' },
+  { name: 'Nagpur', slug: 'nagpur' },
+  { name: 'Visakhapatnam', slug: 'visakhapatnam' },
+  { name: 'Vadodara', slug: 'vadodara' },
+  { name: 'Nashik', slug: 'nashik' },
+  { name: 'Faridabad', slug: 'faridabad' },
+  { name: 'Meerut', slug: 'meerut' },
+  { name: 'Rajkot', slug: 'rajkot' },
+  { name: 'Varanasi', slug: 'varanasi' },
+  { name: 'Srinagar', slug: 'srinagar' },
+  { name: 'Jabalpur', slug: 'jabalpur' },
+  { name: 'Thane', slug: 'thane' },
+  { name: 'Bhubaneswar', slug: 'bhubaneswar' },
+  { name: 'Madurai', slug: 'madurai' },
+  { name: 'Vijayawada', slug: 'vijayawada' },
+  { name: 'Jodhpur', slug: 'jodhpur' }
+];
+
+module.exports = cities;
