@@ -210,24 +210,47 @@ function formatDate(dateString) {
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-function getWalkinStatus(dateTimestamp) {
+// FIXED: getWalkinStatus now uses endDateTimestamp
+function getWalkinStatus(dateTimestamp, endDateTimestamp) {
   if (!dateTimestamp) return 'expired';
   const now = new Date();
-  const walkInDate = new Date(dateTimestamp);
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const walkInDateOnly = new Date(walkInDate.getFullYear(), walkInDate.getMonth(), walkInDate.getDate());
-  if (walkInDateOnly.getTime() === today.getTime()) return 'today';
-  if (walkInDateOnly.getTime() > today.getTime()) return 'upcoming';
+  
+  const startDate = new Date(dateTimestamp);
+  const startOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  
+  // If we have an end date, use it
+  if (endDateTimestamp) {
+    const endDate = new Date(endDateTimestamp);
+    const endOnly = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+    // If today is between start and end (inclusive)
+    if (today >= startOnly && today <= endOnly) return 'today'; // actively ongoing
+    if (today < startOnly) return 'upcoming';
+    return 'expired';
+  }
+  
+  // Fallback to old logic (single day)
+  if (today.getTime() === startOnly.getTime()) return 'today';
+  if (today < startOnly) return 'upcoming';
   return 'expired';
 }
 
-function getDaysUntil(dateTimestamp) {
+// FIXED: getDaysUntil now uses endDateTimestamp if start is past
+function getDaysUntil(dateTimestamp, endDateTimestamp) {
   if (!dateTimestamp) return 'N/A';
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  const walkInDate = new Date(dateTimestamp);
-  const walkInDateOnly = new Date(walkInDate.getFullYear(), walkInDate.getMonth(), walkInDate.getDate());
-  const diffTime = walkInDateOnly.getTime() - today.getTime();
+  const startDate = new Date(dateTimestamp);
+  const startOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
+  
+  let targetDate = startOnly;
+  // If start is already past and we have an end date, count down to end
+  if (endDateTimestamp && today > startOnly) {
+    const endDate = new Date(endDateTimestamp);
+    targetDate = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
+  }
+  
+  const diffTime = targetDate.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   if (diffDays < 0) return 'Expired';
   if (diffDays === 0) return 'TODAY';
@@ -397,6 +420,7 @@ async function getBlogPosts() {
   }
 }
 
+// FIXED: getWalkins uses endDateTimestamp for status and daysUntil
 async function getWalkins() {
   const cacheKey = 'walkins_all';
   const cached = cache.get(cacheKey);
@@ -407,10 +431,12 @@ async function getWalkins() {
     );
     const walkins = snapshot.docs.map(doc => {
       const data = doc.data();
+      const status = getWalkinStatus(data.dateTimestamp, data.endDateTimestamp);
       return {
         id: doc.id,
         ...data,
-        status: getWalkinStatus(data.dateTimestamp),
+        status: status,
+        daysUntil: getDaysUntil(data.dateTimestamp, data.endDateTimestamp),
         formattedDate: formatDate(data.date)
       };
     }).filter(w => w.status === 'upcoming' || w.status === 'today');
@@ -724,7 +750,7 @@ app.get('/blog/:slug', async (req, res) => {
   }
 });
 
-// Walk-in listing
+// Walk-in listing (FIXED: uses endDateTimestamp for timeframe filtering)
 app.get('/walk-in-jobs', async (req, res) => {
   try {
     const allWalkins = await getWalkins();
@@ -738,19 +764,25 @@ app.get('/walk-in-jobs', async (req, res) => {
       const cityObj = CITIES.find(c => c.slug === selectedCity);
       if (cityObj) filtered = filtered.filter(w => w.city === cityObj.name);
     }
+
     if (selectedTimeframe === 'week') {
       const now = new Date();
-      const weekLater = new Date(now); weekLater.setDate(now.getDate() + 7);
+      const weekLater = new Date(now);
+      weekLater.setDate(now.getDate() + 7);
       filtered = filtered.filter(w => {
-        const wDate = new Date(w.dateTimestamp);
-        return wDate >= now && wDate <= weekLater;
+        const start = new Date(w.dateTimestamp);
+        const end = w.endDateTimestamp ? new Date(w.endDateTimestamp) : start;
+        // Walk-in overlaps with this week (start <= weekLater AND end >= now)
+        return start <= weekLater && end >= now;
       });
     } else if (selectedTimeframe === 'month') {
       const now = new Date();
-      const monthLater = new Date(now); monthLater.setMonth(now.getMonth() + 1);
+      const monthLater = new Date(now);
+      monthLater.setMonth(now.getMonth() + 1);
       filtered = filtered.filter(w => {
-        const wDate = new Date(w.dateTimestamp);
-        return wDate >= now && wDate <= monthLater;
+        const start = new Date(w.dateTimestamp);
+        const end = w.endDateTimestamp ? new Date(w.endDateTimestamp) : start;
+        return start <= monthLater && end >= now;
       });
     }
 
@@ -802,9 +834,10 @@ app.get('/walk-in/:slug', async (req, res) => {
       });
     }
     const walkIn = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
-    walkIn.status = getWalkinStatus(walkIn.dateTimestamp);
-    walkIn.daysUntil = getDaysUntil(walkIn.dateTimestamp);
+    walkIn.status = getWalkinStatus(walkIn.dateTimestamp, walkIn.endDateTimestamp);
+    walkIn.daysUntil = getDaysUntil(walkIn.dateTimestamp, walkIn.endDateTimestamp);
     walkIn.formattedDate = formatDate(walkIn.date);
+    walkIn.formattedEndDate = walkIn.endDateTimestamp ? formatDate(walkIn.endDateTimestamp) : null;
 
     const meta = generateMeta(
       `${walkIn.role} Walk-in at ${walkIn.companyName}`,
@@ -1119,19 +1152,20 @@ app.get('/admin/blog/edit/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// Admin Walk-ins
+// Admin Walk-ins (FIXED: uses endDateTimestamp for status)
 app.get('/admin/walkins', requireAdmin, async (req, res) => {
   try {
     const { search } = req.query;
     const snapshot = await getDocs(query(collection(db, 'walkins'), orderBy('dateTimestamp', 'desc')));
     let walkins = snapshot.docs.map(d => {
       const data = d.data();
-      const status = getWalkinStatus(data.dateTimestamp);
+      const status = getWalkinStatus(data.dateTimestamp, data.endDateTimestamp);
       return { 
         id: d.id, 
         ...data, 
         status: status,
-        formattedDate: formatDate(data.date)
+        formattedDate: formatDate(data.date),
+        daysUntil: getDaysUntil(data.dateTimestamp, data.endDateTimestamp)
       };
     });
     if (search) {
@@ -1276,11 +1310,16 @@ app.post('/admin/blog/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// --- WALK-INS ---
+// --- WALK-INS (FIXED: saves endDateTimestamp) ---
 app.post('/admin/walkins/add', requireAdmin, async (req, res) => {
   try {
     const data = req.body;
     data.dateTimestamp = new Date(data.date).getTime();
+    if (data.endDate) {
+      data.endDateTimestamp = new Date(data.endDate).getTime();
+    } else {
+      data.endDateTimestamp = null;
+    }
     data.slug = slugify(`${data.role}-${data.companyName}-${Date.now()}`, { lower: true });
     data.verified = data.verified === 'on';
     data.timestamp = Date.now();
@@ -1301,6 +1340,11 @@ app.post('/admin/walkins/edit/:id', requireAdmin, async (req, res) => {
     const id = req.params.id;
     const data = req.body;
     data.dateTimestamp = new Date(data.date).getTime();
+    if (data.endDate) {
+      data.endDateTimestamp = new Date(data.endDate).getTime();
+    } else {
+      data.endDateTimestamp = null;
+    }
     data.slug = slugify(`${data.role}-${data.companyName}-${Date.now()}`, { lower: true });
     data.verified = data.verified === 'on';
     data.updatedAt = new Date();
