@@ -92,7 +92,8 @@
                   <span class="blog-category"><%= post.category || 'General' %></span>
                   <span class="blog-date">
                     <i class="fas fa-calendar-alt"></i> 
-                    <%= post.createdAt ? new Date(post.createdAt).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Recent' %>
+                    <%= formatBlogDate(post.createdAt) %>
+
                   </span>
                 </div>
                 <h3><%= post.title %></h3>

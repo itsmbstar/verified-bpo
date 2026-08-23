@@ -1,4 +1,4 @@
-<%- include('../partials/head', { 
+<%- include('../partials/head', {
   title: meta.title || `${walkIn.title} - Walk-in Interview | VerifiedBPO`,
   description: meta.description || `${walkIn.role} walk-in at ${walkIn.companyName}. ${walkIn.formattedDate}. Direct HR contact. Free and verified.`,
   keywords: `${walkIn.role}, ${walkIn.companyName}, walk-in interview, ${walkIn.city}, BPO walk-in`,
@@ -12,6 +12,7 @@
 
 <main>
   <div class="container">
+
     <!-- ===== BREADCRUMB ===== -->
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="/"><i class="fas fa-home"></i> Home</a>
@@ -23,10 +24,10 @@
 
     <!-- ===== WALK-IN DETAIL WRAPPER ===== -->
     <div class="walkin-detail-wrapper">
-      
+
       <!-- ===== MAIN CONTENT ===== -->
       <div class="walkin-detail-main">
-        
+
         <!-- ===== STATUS BADGE ===== -->
         <div class="walkin-status-section">
           <% if (walkIn.status === 'today') { %>
@@ -35,7 +36,7 @@
               <i class="fas fa-calendar-check"></i> TODAY
             </div>
             <div class="urgency-message">
-              <i class="fas fa-bullhorn"></i> 
+              <i class="fas fa-bullhorn"></i>
               This walk-in is happening today! Don't miss it.
             </div>
           <% } else if (walkIn.status === 'upcoming') { %>
@@ -47,7 +48,7 @@
               <i class="fas fa-hourglass-end"></i> EXPIRED
             </div>
             <div class="expired-message">
-              <i class="fas fa-info-circle"></i> 
+              <i class="fas fa-info-circle"></i>
               This walk-in has passed. View <a href="/walk-in-jobs">other opportunities</a>.
             </div>
           <% } %>
@@ -78,20 +79,20 @@
         <!-- ===== QUICK DETAILS ===== -->
         <div class="walkin-quick-details">
           <div class="quick-detail">
-            <div class="quick-detail-icon">
-              <i class="fas fa-calendar-alt"></i>
-            </div>
+            <div class="quick-detail-icon"><i class="fas fa-calendar-alt"></i></div>
             <div class="quick-detail-content">
               <span class="quick-detail-label">Date &amp; Time</span>
-              <span class="quick-detail-value"><%= walkIn.formattedDate %></span>
+              <span class="quick-detail-value">
+                <%= walkIn.formattedDate %>
+                <% if (walkIn.formattedEndDate) { %>
+                  – <%= walkIn.formattedEndDate %>
+                <% } %>
+              </span>
               <span class="quick-detail-sub"><%= walkIn.time %></span>
             </div>
           </div>
-
           <div class="quick-detail">
-            <div class="quick-detail-icon">
-              <i class="fas fa-map-pin"></i>
-            </div>
+            <div class="quick-detail-icon"><i class="fas fa-map-pin"></i></div>
             <div class="quick-detail-content">
               <span class="quick-detail-label">Venue</span>
               <span class="quick-detail-value"><%= walkIn.venue %></span>
@@ -100,21 +101,15 @@
               </a>
             </div>
           </div>
-
           <div class="quick-detail">
-            <div class="quick-detail-icon">
-              <i class="fas fa-rupee-sign"></i>
-            </div>
+            <div class="quick-detail-icon"><i class="fas fa-rupee-sign"></i></div>
             <div class="quick-detail-content">
               <span class="quick-detail-label">Salary</span>
               <span class="quick-detail-value"><%= walkIn.package || 'Competitive' %></span>
             </div>
           </div>
-
           <div class="quick-detail">
-            <div class="quick-detail-icon">
-              <i class="fas fa-user-graduate"></i>
-            </div>
+            <div class="quick-detail-icon"><i class="fas fa-user-graduate"></i></div>
             <div class="quick-detail-content">
               <span class="quick-detail-label">Experience</span>
               <span class="quick-detail-value"><%= walkIn.experience || 'Fresher' %></span>
@@ -125,34 +120,37 @@
         <!-- ===== ACTION BUTTONS ===== -->
         <% if (walkIn.status !== 'expired') { %>
           <div class="walkin-actions">
-            <% if (walkIn.whatsappNumber) { 
-              const whatsappMsg = `Hi, I'm interested in the ${walkIn.role} position at ${walkIn.companyName}. Can you share more details about the walk-in?`;
-              const whatsappUrl = `https://wa.me/${walkIn.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
-            %>
-              <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="btn btn-success">
-                <i class="fab fa-whatsapp"></i> WhatsApp HR
-              </a>
-            <% } %>
-            
-            <% if (walkIn.contactPhone) { %>
-              <a href="tel:<%= walkIn.contactPhone %>" class="btn btn-primary">
-                <i class="fas fa-phone-alt"></i> Call HR
-              </a>
-            <% } %>
-            
-            <% if (walkIn.contactEmail) { %>
-              <a href="mailto:<%= walkIn.contactEmail %>?subject=Interest in <%= walkIn.role %> position&body=Hi <%= walkIn.contactName %>,%0A%0AI am interested in the <%= walkIn.role %> position at <%= walkIn.companyName %>.%0A%0AThanks" class="btn btn-secondary">
-                <i class="fas fa-envelope"></i> Email HR
-              </a>
-            <% } %>
-            
-            <button onclick="shareWalkin('<%= walkIn.title %>', '<%= walkIn.slug %>')" class="btn btn-outline">
-              <i class="fas fa-share-alt"></i> Share
-            </button>
+            <p class="contact-note"><i class="fas fa-info-circle"></i> Contact HR directly using the options below:</p>
+            <div class="action-buttons">
+              <% if (walkIn.whatsappNumber) {
+                const whatsappMsg = `Hi, I'm interested in the ${walkIn.role} position at ${walkIn.companyName}. Can you share more details about the walk-in?`;
+                const whatsappUrl = `https://wa.me/${walkIn.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
+              %>
+                <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="btn btn-success">
+                  <i class="fab fa-whatsapp"></i> WhatsApp HR
+                </a>
+              <% } %>
 
-            <button onclick="addToCalendar()" class="btn btn-outline">
-              <i class="fas fa-calendar-plus"></i> Add to Calendar
-            </button>
+              <% if (walkIn.contactPhone) { %>
+                <a href="tel:<%= walkIn.contactPhone %>" class="btn btn-primary">
+                  <i class="fas fa-phone-alt"></i> Call HR
+                </a>
+              <% } %>
+
+              <% if (walkIn.contactEmail) { %>
+                <a href="mailto:<%= walkIn.contactEmail %>?subject=Interest in <%= walkIn.role %> position&body=Hi <%= walkIn.contactName %>,%0A%0AI am interested in the <%= walkIn.role %> position at <%= walkIn.companyName %>.%0A%0AThanks" class="btn btn-secondary">
+                  <i class="fas fa-envelope"></i> Email HR
+                </a>
+              <% } %>
+
+              <button onclick="shareWalkin('<%= walkIn.title %>', '<%= walkIn.slug %>')" class="btn btn-outline">
+                <i class="fas fa-share-alt"></i> Share
+              </button>
+
+              <button onclick="addToCalendar()" class="btn btn-outline">
+                <i class="fas fa-calendar-plus"></i> Add to Calendar
+              </button>
+            </div>
           </div>
         <% } %>
 
@@ -171,7 +169,6 @@
               <h3><i class="fas fa-graduation-cap"></i> Qualifications</h3>
               <p><%= walkIn.qualification || 'Not specified' %></p>
             </div>
-
             <div class="detail-card">
               <h3><i class="fas fa-tools"></i> Required Skills</h3>
               <div class="skills-list">
@@ -184,29 +181,10 @@
                 <% } %>
               </div>
             </div>
-
             <div class="detail-card">
               <h3><i class="fas fa-file-alt"></i> Documents to Bring</h3>
               <p><%= walkIn.documents || 'Not specified' %></p>
             </div>
-
-            <div class="detail-card">
-              <h3><i class="fas fa-user-tie"></i> Contact Person</h3>
-              <p class="contact-name"><%= walkIn.contactName || 'HR Team' %></p>
-              <% if (walkIn.contactPhone) { %>
-                <p class="contact-phone">
-                  <i class="fas fa-phone"></i> 
-                  <a href="tel:<%= walkIn.contactPhone %>"><%= walkIn.contactPhone %></a>
-                </p>
-              <% } %>
-              <% if (walkIn.contactEmail) { %>
-                <p class="contact-email">
-                  <i class="fas fa-envelope"></i> 
-                  <a href="mailto:<%= walkIn.contactEmail %>"><%= walkIn.contactEmail %></a>
-                </p>
-              <% } %>
-            </div>
-
             <div class="detail-card">
               <h3><i class="fas fa-calendar-plus"></i> Add to Calendar</h3>
               <button onclick="addToCalendar()" class="btn btn-secondary btn-sm btn-block">
@@ -222,70 +200,35 @@
           <h2><i class="fas fa-question-circle"></i> Frequently Asked Questions</h2>
           <div class="faq-list">
             <div class="faq-item">
-              <div class="faq-question">
-                <i class="fas fa-chevron-right"></i>
-                <h4>Do I need to register before the walk-in?</h4>
-              </div>
-              <div class="faq-answer">
-                <p>No, walk-ins are open to all. Simply show up at the venue on the scheduled date and time with the required documents.</p>
-              </div>
+              <div class="faq-question"><i class="fas fa-chevron-right"></i><h4>Do I need to register before the walk-in?</h4></div>
+              <div class="faq-answer"><p>No, walk-ins are open to all. Simply show up at the venue on the scheduled date and time with the required documents.</p></div>
             </div>
-
             <div class="faq-item">
-              <div class="faq-question">
-                <i class="fas fa-chevron-right"></i>
-                <h4>What documents should I bring?</h4>
-              </div>
-              <div class="faq-answer">
-                <p><%= walkIn.documents || 'Check the documents section above for the full list.' %></p>
-              </div>
+              <div class="faq-question"><i class="fas fa-chevron-right"></i><h4>What documents should I bring?</h4></div>
+              <div class="faq-answer"><p><%= walkIn.documents || 'Check the documents section above for the full list.' %></p></div>
             </div>
-
             <div class="faq-item">
-              <div class="faq-question">
-                <i class="fas fa-chevron-right"></i>
-                <h4>What's the interview process?</h4>
-              </div>
-              <div class="faq-answer">
-                <p>Typically you'll fill in a form, have a brief interview with HR, and get feedback on the same day. The exact process may vary by company.</p>
-              </div>
+              <div class="faq-question"><i class="fas fa-chevron-right"></i><h4>What's the interview process?</h4></div>
+              <div class="faq-answer"><p>Typically you'll fill in a form, have a brief interview with HR, and get feedback on the same day. The exact process may vary by company.</p></div>
             </div>
-
             <div class="faq-item">
-              <div class="faq-question">
-                <i class="fas fa-chevron-right"></i>
-                <h4>How much does it cost?</h4>
-              </div>
-              <div class="faq-answer">
-                <p>Walk-in interviews on VerifiedBPO are completely <strong>free</strong>. There are no registration fees or hidden charges.</p>
-              </div>
+              <div class="faq-question"><i class="fas fa-chevron-right"></i><h4>How much does it cost?</h4></div>
+              <div class="faq-answer"><p>Walk-in interviews on VerifiedBPO are completely <strong>free</strong>. There are no registration fees or hidden charges.</p></div>
             </div>
-
             <div class="faq-item">
-              <div class="faq-question">
-                <i class="fas fa-chevron-right"></i>
-                <h4>Is this company verified?</h4>
-              </div>
-              <div class="faq-answer">
-                <p>
-                  <% if (walkIn.verified) { %>
-                    <i class="fas fa-check-circle" style="color: #10b981;"></i> 
-                    <strong>Yes!</strong> <%= walkIn.companyName %> is verified by VerifiedBPO. We check every company before listing.
-                  <% } else { %>
-                    All companies on our platform are carefully verified to ensure your safety and security.
-                  <% } %>
-                </p>
-              </div>
+              <div class="faq-question"><i class="fas fa-chevron-right"></i><h4>Is this company verified?</h4></div>
+              <div class="faq-answer"><p>
+                <% if (walkIn.verified) { %>
+                  <i class="fas fa-check-circle" style="color: #10b981;"></i>
+                  <strong>Yes!</strong> <%= walkIn.companyName %> is verified by VerifiedBPO.
+                <% } else { %>
+                  All companies on our platform are carefully verified to ensure your safety and security.
+                <% } %>
+              </p></div>
             </div>
-
             <div class="faq-item">
-              <div class="faq-question">
-                <i class="fas fa-chevron-right"></i>
-                <h4>What if I can't attend?</h4>
-              </div>
-              <div class="faq-answer">
-                <p>Contact the HR person directly using the phone or email provided above. They can guide you on rescheduling or other opportunities.</p>
-              </div>
+              <div class="faq-question"><i class="fas fa-chevron-right"></i><h4>What if I can't attend?</h4></div>
+              <div class="faq-answer"><p>Contact the HR person directly using the phone or email provided above. They can guide you on rescheduling or other opportunities.</p></div>
             </div>
           </div>
         </section>
@@ -293,7 +236,7 @@
 
       <!-- ===== SIDEBAR ===== -->
       <aside class="walkin-detail-sidebar">
-        
+
         <!-- ===== COUNTDOWN ===== -->
         <% if (walkIn.status !== 'expired') { %>
           <div class="countdown-card">
@@ -373,6 +316,7 @@
         <i class="fas fa-briefcase"></i> Browse Regular Jobs
       </a>
     </section>
+
   </div>
 </main>
 
@@ -389,43 +333,29 @@
     function updateCountdown() {
       const countdownEl = document.getElementById('countdown');
       if (!countdownEl) return;
-      
       const targetDate = new Date(countdownEl.dataset.date).getTime();
       const now = new Date().getTime();
       const distance = targetDate - now;
-      
       if (distance < 0) {
-        document.querySelectorAll('.time-value').forEach(function(el) {
-          el.textContent = '0';
-        });
+        document.querySelectorAll('.time-value').forEach(function(el) { el.textContent = '0'; });
         return;
       }
-      
       const days = Math.floor(distance / (1000 * 60 * 60 * 24));
       const hours = Math.floor((distance % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
       const minutes = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60));
-      
       countdownEl.querySelector('.days').textContent = days;
       countdownEl.querySelector('.hours').textContent = hours;
       countdownEl.querySelector('.minutes').textContent = minutes;
     }
-    
     updateCountdown();
     setInterval(updateCountdown, 60000);
 
-    // ===== SHARE FUNCTION =====
+    // ===== SHARE =====
     window.shareWalkin = function(title, slug) {
       const url = window.location.origin + '/walk-in/' + slug;
       const text = 'Check out this walk-in drive: ' + title;
-      
       if (navigator.share) {
-        navigator.share({
-          title: title,
-          text: text,
-          url: url
-        }).catch(function(err) {
-          console.log('Share cancelled:', err);
-        });
+        navigator.share({ title, text, url }).catch(function(err) { console.log('Share cancelled:', err); });
       } else {
         navigator.clipboard.writeText(url).then(function() {
           showNotification('Walk-in link copied to clipboard!', 'success');
@@ -435,7 +365,7 @@
       }
     };
 
-    // ===== ADD TO CALENDAR =====
+    // ===== ADD TO CALENDAR (FIXED) =====
     window.addToCalendar = function() {
       const title = '<%= walkIn.title %>';
       const description = '<%= walkIn.description ? walkIn.description.substring(0, 200).replace(/'/g, "\\'") : "" %>';
@@ -443,12 +373,11 @@
       const date = '<%= walkIn.eventDate || walkIn.dateTimestamp %>';
       const time = '<%= walkIn.time || "10:00 AM" %>';
 
-      // Create ICS content
       const startDate = new Date(date);
       const year = startDate.getFullYear();
       const month = String(startDate.getMonth() + 1).padStart(2, '0');
       const day = String(startDate.getDate()).padStart(2, '0');
-      
+
       // Parse time
       const timeParts = time.split('-')[0].trim().split(' ');
       let hours = 10, minutes = 0;
@@ -462,14 +391,14 @@
         if (period === 'AM' && hours === 12) hours = 0;
       }
 
-      const startStr = year + month + day + 'T' + 
-        String(hours).padStart(2, '0') + 
+      const startStr = year + month + day + 'T' +
+        String(hours).padStart(2, '0') +
         String(minutes).padStart(2, '0') + '00';
-      const endStr = year + month + day + 'T' + 
-        String(hours + 2).padStart(2, '0') + 
+      const endStr = year + month + day + 'T' +
+        String(hours + 2).padStart(2, '0') +
         String(minutes).padStart(2, '0') + '00';
 
-      const icsContent = 
+      const icsContent =
         'BEGIN:VCALENDAR\n' +
         'VERSION:2.0\n' +
         'PRODID:-//VerifiedBPO//Walk-in Drive//EN\n' +
@@ -482,7 +411,6 @@
         'END:VEVENT\n' +
         'END:VCALENDAR';
 
-      // Download file
       const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
       const link = document.createElement('a');
       link.href = URL.createObjectURL(blob);
@@ -491,53 +419,38 @@
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(link.href);
-
       showNotification('Calendar file downloaded!', 'success');
     };
 
-    // ===== NOTIFICATION SYSTEM =====
+    // ===== NOTIFICATION =====
     function showNotification(message, type) {
       const notification = document.createElement('div');
       notification.className = 'notification notification-' + type;
       notification.innerHTML = '<i class="fas fa-' + (type === 'success' ? 'check-circle' : 'info-circle') + '"></i> ' + message;
       document.body.appendChild(notification);
-      
-      setTimeout(function() {
-        notification.classList.add('notification-show');
-      }, 10);
-      
+      setTimeout(function() { notification.classList.add('notification-show'); }, 10);
       setTimeout(function() {
         notification.classList.remove('notification-show');
-        setTimeout(function() {
-          notification.remove();
-        }, 300);
+        setTimeout(function() { notification.remove(); }, 300);
       }, 3000);
     }
 
     // ===== TRACK CLICKS =====
-    function trackClick(action) {
-      try {
-        fetch('/api/track-walkin-click', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            slug: '<%= walkIn.slug %>', 
-            action: action 
-          })
-        }).catch(function() {});
-      } catch (e) {
-        // Silently fail
-      }
-    }
-
-    // Track button clicks
     document.querySelectorAll('.walkin-actions a, .walkin-actions button').forEach(function(btn) {
       btn.addEventListener('click', function() {
-        if (this.href && this.href.includes('wa.me')) trackClick('whatsapp');
-        else if (this.href && this.href.includes('tel:')) trackClick('call');
-        else if (this.href && this.href.includes('mailto:')) trackClick('email');
-        else if (this.textContent.includes('Share')) trackClick('share');
-        else if (this.textContent.includes('Calendar')) trackClick('calendar');
+        let action = 'other';
+        if (this.href && this.href.includes('wa.me')) action = 'whatsapp';
+        else if (this.href && this.href.includes('tel:')) action = 'call';
+        else if (this.href && this.href.includes('mailto:')) action = 'email';
+        else if (this.textContent.includes('Share')) action = 'share';
+        else if (this.textContent.includes('Calendar')) action = 'calendar';
+        try {
+          fetch('/api/track-walkin-click', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug: '<%= walkIn.slug %>', action: action })
+          }).catch(function() {});
+        } catch (e) {}
       });
     });
 
@@ -548,10 +461,7 @@
      STYLES
      ======================================== -->
 <style>
-  /* ========================================
-     BREADCRUMB
-     ======================================== */
-
+  /* ----- Breadcrumb ----- */
   .breadcrumb {
     display: flex;
     align-items: center;
@@ -561,35 +471,23 @@
     padding: 16px 0;
     flex-wrap: wrap;
   }
-
   .breadcrumb a {
     color: #0066cc;
     text-decoration: none;
-    transition: color 0.2s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
   }
-
   .breadcrumb a:hover {
-    color: #0052a3;
     text-decoration: underline;
   }
-
   .breadcrumb-separator {
     color: #94a3b8;
     font-size: 10px;
   }
-
   .breadcrumb-current {
     color: #0f172a;
     font-weight: 600;
   }
 
-  /* ========================================
-     WALK-IN DETAIL
-     ======================================== */
-
+  /* ----- Main Layout ----- */
   .walkin-detail-wrapper {
     display: grid;
     grid-template-columns: 1fr 340px;
@@ -597,14 +495,10 @@
     margin-bottom: 40px;
   }
 
-  /* ========================================
-     STATUS SECTION
-     ======================================== */
-
+  /* ----- Status Section ----- */
   .walkin-status-section {
     margin-bottom: 20px;
   }
-
   .status-badge {
     display: inline-flex;
     align-items: center;
@@ -614,27 +508,22 @@
     font-size: 14px;
     font-weight: 700;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
   }
-
   .status-today {
     background: #dcfce7;
     color: #166534;
     border: 2px solid #10b981;
   }
-
   .status-upcoming {
     background: #dbeafe;
     color: #1e40af;
     border: 2px solid #0066cc;
   }
-
   .status-expired {
     background: #f3f4f6;
     color: #6b7280;
     border: 2px solid #9ca3af;
   }
-
   .pulse-dot {
     width: 10px;
     height: 10px;
@@ -643,12 +532,10 @@
     display: inline-block;
     animation: pulse 1.5s infinite;
   }
-
   @keyframes pulse {
     0%, 100% { opacity: 1; transform: scale(1); }
     50% { opacity: 0.5; transform: scale(1.3); }
   }
-
   .urgency-message {
     display: flex;
     align-items: center;
@@ -659,9 +546,7 @@
     border-radius: 8px;
     margin-top: 12px;
     border-left: 4px solid #f59e0b;
-    font-weight: 500;
   }
-
   .expired-message {
     display: flex;
     align-items: center;
@@ -673,21 +558,16 @@
     margin-top: 12px;
     border-left: 4px solid #9ca3af;
   }
-
   .expired-message a {
     color: #0066cc;
     font-weight: 600;
     text-decoration: none;
   }
-
   .expired-message a:hover {
     text-decoration: underline;
   }
 
-  /* ========================================
-     COMPANY HEADER
-     ======================================== */
-
+  /* ----- Company Header ----- */
   .walkin-company-header {
     display: flex;
     gap: 24px;
@@ -698,11 +578,9 @@
     border-radius: 12px;
     margin-bottom: 24px;
   }
-
   .company-logo {
     flex-shrink: 0;
   }
-
   .company-logo img {
     width: 100px;
     height: 100px;
@@ -710,7 +588,6 @@
     object-fit: cover;
     border: 1px solid #e2e8f0;
   }
-
   .company-logo-placeholder {
     width: 100px;
     height: 100px;
@@ -722,14 +599,12 @@
     background: #f8fafc;
     color: #94a3b8;
   }
-
   .company-info h1 {
     font-size: 28px;
     font-weight: 800;
     color: #0f172a;
     margin: 0 0 4px;
   }
-
   .company-name {
     font-size: 16px;
     color: #0066cc;
@@ -739,7 +614,6 @@
     align-items: center;
     gap: 6px;
   }
-
   .verified-badge {
     display: inline-flex;
     align-items: center;
@@ -752,10 +626,7 @@
     font-weight: 600;
   }
 
-  /* ========================================
-     QUICK DETAILS
-     ======================================== */
-
+  /* ----- Quick Details ----- */
   .walkin-quick-details {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
@@ -766,13 +637,11 @@
     border-radius: 12px;
     margin-bottom: 24px;
   }
-
   .quick-detail {
     display: flex;
     gap: 14px;
     align-items: flex-start;
   }
-
   .quick-detail-icon {
     font-size: 22px;
     color: #0066cc;
@@ -781,12 +650,10 @@
     flex-shrink: 0;
     margin-top: 2px;
   }
-
   .quick-detail-content {
     display: flex;
     flex-direction: column;
   }
-
   .quick-detail-label {
     font-size: 11px;
     font-weight: 600;
@@ -794,18 +661,15 @@
     text-transform: uppercase;
     letter-spacing: 0.5px;
   }
-
   .quick-detail-value {
     font-size: 15px;
     font-weight: 600;
     color: #0f172a;
   }
-
   .quick-detail-sub {
     font-size: 13px;
     color: #475569;
   }
-
   .maps-link {
     display: inline-flex;
     align-items: center;
@@ -815,19 +679,28 @@
     font-weight: 500;
     text-decoration: none;
     margin-top: 2px;
-    transition: gap 0.2s ease;
   }
-
   .maps-link:hover {
     gap: 8px;
     text-decoration: underline;
   }
 
-  /* ========================================
-     ACTION BUTTONS
-     ======================================== */
-
+  /* ----- Action Buttons ----- */
   .walkin-actions {
+    margin-bottom: 24px;
+  }
+  .contact-note {
+    font-size: 14px;
+    color: #475569;
+    margin-bottom: 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .contact-note i {
+    color: #0066cc;
+  }
+  .action-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
@@ -835,9 +708,7 @@
     background: white;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
-    margin-bottom: 24px;
   }
-
   .btn {
     display: inline-flex;
     align-items: center;
@@ -852,63 +723,50 @@
     text-decoration: none;
     transition: all 0.3s ease;
   }
-
   .btn-primary {
     background: #0066cc;
     color: white;
   }
-
   .btn-primary:hover {
     background: #0052a3;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(0, 102, 204, 0.3);
+    box-shadow: 0 4px 12px rgba(0,102,204,0.3);
   }
-
   .btn-success {
     background: #25d366;
     color: white;
   }
-
   .btn-success:hover {
     background: #1da851;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3);
+    box-shadow: 0 4px 12px rgba(37,211,102,0.3);
   }
-
   .btn-secondary {
     background: #f1f5f9;
     color: #0f172a;
     border: 1px solid #e2e8f0;
   }
-
   .btn-secondary:hover {
     background: #e2e8f0;
   }
-
   .btn-outline {
     background: transparent;
     color: #0066cc;
     border: 2px solid #0066cc;
   }
-
   .btn-outline:hover {
     background: #f0f6ff;
   }
-
   .btn-sm {
     padding: 8px 16px;
     font-size: 13px;
   }
-
   .btn-block {
     width: 100%;
     justify-content: center;
   }
 
-  /* ========================================
-     DESCRIPTION
-     ======================================== */
-
+  /* ----- Description ----- */
   .walkin-description-section {
     padding: 24px;
     background: white;
@@ -916,7 +774,6 @@
     border-radius: 12px;
     margin-bottom: 20px;
   }
-
   .walkin-description-section h2 {
     font-size: 20px;
     font-weight: 700;
@@ -926,39 +783,30 @@
     align-items: center;
     gap: 10px;
   }
-
   .walkin-description-section h2 i {
     color: #0066cc;
   }
-
   .description-content {
     font-size: 15px;
     line-height: 1.8;
     color: #334155;
   }
-
   .description-content p {
     margin: 0 0 12px;
   }
-
   .description-content p:last-child {
     margin-bottom: 0;
   }
 
-  /* ========================================
-     DETAILS GRID
-     ======================================== */
-
+  /* ----- Details Grid ----- */
   .walkin-details-section {
     margin-bottom: 20px;
   }
-
   .details-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
     gap: 16px;
   }
-
   .detail-card {
     padding: 20px;
     background: white;
@@ -966,11 +814,9 @@
     border-radius: 12px;
     transition: all 0.3s ease;
   }
-
   .detail-card:hover {
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.06);
   }
-
   .detail-card h3 {
     font-size: 14px;
     font-weight: 700;
@@ -980,53 +826,29 @@
     align-items: center;
     gap: 8px;
   }
-
   .detail-card h3 i {
     color: #0066cc;
     font-size: 16px;
   }
-
   .detail-card p {
     font-size: 14px;
     color: #475569;
     margin: 0 0 6px;
     line-height: 1.6;
   }
-
   .detail-card p:last-child {
     margin-bottom: 0;
   }
-
-  .contact-name {
-    font-weight: 600;
-    color: #0f172a;
-    font-size: 15px !important;
-  }
-
-  .contact-phone a,
-  .contact-email a {
-    color: #0066cc;
-    text-decoration: none;
-    font-weight: 500;
-  }
-
-  .contact-phone a:hover,
-  .contact-email a:hover {
-    text-decoration: underline;
-  }
-
   .calendar-help {
     font-size: 12px !important;
     color: #94a3b8 !important;
     margin-top: 8px !important;
   }
-
   .skills-list {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
-
   .skill-tag {
     display: inline-block;
     background: #dbeafe;
@@ -1037,10 +859,7 @@
     font-weight: 500;
   }
 
-  /* ========================================
-     FAQ
-     ======================================== */
-
+  /* ----- FAQ ----- */
   .walkin-faq-section {
     padding: 24px;
     background: white;
@@ -1048,7 +867,6 @@
     border-radius: 12px;
     margin-bottom: 20px;
   }
-
   .walkin-faq-section h2 {
     font-size: 20px;
     font-weight: 700;
@@ -1058,23 +876,19 @@
     align-items: center;
     gap: 10px;
   }
-
   .walkin-faq-section h2 i {
     color: #f59e0b;
   }
-
   .faq-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
-
   .faq-item {
     border: 1px solid #e2e8f0;
     border-radius: 8px;
     overflow: hidden;
   }
-
   .faq-question {
     display: flex;
     align-items: center;
@@ -1082,31 +896,25 @@
     padding: 14px 18px;
     background: #f8fafc;
     cursor: pointer;
-    transition: background 0.2s ease;
   }
-
   .faq-question:hover {
     background: #f1f5f9;
   }
-
   .faq-question i {
     color: #0066cc;
     font-size: 14px;
     transition: transform 0.3s ease;
   }
-
   .faq-question h4 {
     font-size: 14px;
     font-weight: 600;
     color: #0f172a;
     margin: 0;
   }
-
   .faq-answer {
     padding: 0 18px 16px 44px;
     display: block;
   }
-
   .faq-answer p {
     font-size: 14px;
     color: #475569;
@@ -1114,10 +922,7 @@
     line-height: 1.6;
   }
 
-  /* ========================================
-     SIDEBAR
-     ======================================== */
-
+  /* ----- Sidebar ----- */
   .walkin-detail-sidebar {
     display: flex;
     flex-direction: column;
@@ -1132,7 +937,6 @@
     border-radius: 12px;
     text-align: center;
   }
-
   .countdown-card h3 {
     font-size: 14px;
     font-weight: 600;
@@ -1145,25 +949,21 @@
     justify-content: center;
     gap: 8px;
   }
-
   .countdown-timer {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 12px;
   }
-
   .time-unit {
     display: flex;
     flex-direction: column;
     align-items: center;
   }
-
   .time-value {
     font-size: 32px;
     font-weight: 800;
     line-height: 1.2;
   }
-
   .time-label {
     font-size: 11px;
     opacity: 0.7;
@@ -1178,7 +978,6 @@
     border: 1px solid #e2e8f0;
     border-radius: 12px;
   }
-
   .related-walkins-card h3 {
     font-size: 14px;
     font-weight: 700;
@@ -1188,18 +987,15 @@
     align-items: center;
     gap: 8px;
   }
-
   .related-walkins-card h3 i {
     color: #0066cc;
   }
-
   .related-walkins-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
     margin-bottom: 12px;
   }
-
   .related-walkin-link {
     display: flex;
     flex-direction: column;
@@ -1210,25 +1006,21 @@
     transition: all 0.2s ease;
     border-left: 3px solid transparent;
   }
-
   .related-walkin-link:hover {
     background: #eff6ff;
     border-left-color: #0066cc;
   }
-
   .related-walkin-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
     gap: 8px;
   }
-
   .related-walkin-title {
     font-size: 14px;
     font-weight: 600;
     color: #0f172a;
   }
-
   .today-badge {
     display: inline-flex;
     align-items: center;
@@ -1242,13 +1034,11 @@
     text-transform: uppercase;
     white-space: nowrap;
   }
-
   .related-walkin-company {
     font-size: 13px;
     color: #0066cc;
     font-weight: 500;
   }
-
   .related-walkin-date {
     font-size: 12px;
     color: #64748b;
@@ -1256,19 +1046,17 @@
     align-items: center;
     gap: 4px;
   }
-
   .related-walkin-date i {
     color: #94a3b8;
   }
 
-  /* Info Card Sidebar */
+  /* Pro Tips */
   .info-card-sidebar {
     padding: 20px;
     background: #eff6ff;
     border: 1px solid #93c5fd;
     border-radius: 12px;
   }
-
   .info-card-sidebar h3 {
     font-size: 14px;
     font-weight: 700;
@@ -1278,11 +1066,9 @@
     align-items: center;
     gap: 8px;
   }
-
   .info-card-sidebar h3 i {
     color: #f59e0b;
   }
-
   .tips-sidebar {
     list-style: none;
     padding: 0;
@@ -1291,7 +1077,6 @@
     flex-direction: column;
     gap: 6px;
   }
-
   .tips-sidebar li {
     font-size: 13px;
     color: #1e293b;
@@ -1299,7 +1084,6 @@
     align-items: center;
     gap: 8px;
   }
-
   .tips-sidebar li i {
     color: #10b981;
     font-size: 14px;
@@ -1313,7 +1097,6 @@
     border-radius: 12px;
     text-align: center;
   }
-
   .share-card h3 {
     font-size: 14px;
     font-weight: 700;
@@ -1324,17 +1107,13 @@
     justify-content: center;
     gap: 8px;
   }
-
   .share-card p {
     font-size: 13px;
     color: #64748b;
     margin: 0 0 14px;
   }
 
-  /* ========================================
-     BACK TO BROWSE
-     ======================================== */
-
+  /* Back to Browse */
   .back-to-browse {
     display: flex;
     gap: 16px;
@@ -1348,7 +1127,6 @@
   /* ========================================
      NOTIFICATION
      ======================================== */
-
   .notification {
     position: fixed;
     bottom: 30px;
@@ -1358,7 +1136,7 @@
     border-radius: 8px;
     font-size: 14px;
     font-weight: 500;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 8px 30px rgba(0,0,0,0.15);
     z-index: 9999;
     opacity: 0;
     transition: all 0.3s ease;
@@ -1367,24 +1145,20 @@
     gap: 10px;
     max-width: 90%;
   }
-
   .notification-show {
     opacity: 1;
     transform: translateX(-50%) translateY(0);
   }
-
   .notification-success {
     background: #dcfce7;
     color: #166534;
     border: 1px solid #bbf7d0;
   }
-
   .notification-info {
     background: #dbeafe;
     color: #1e40af;
     border: 1px solid #bfdbfe;
   }
-
   .notification i {
     font-size: 18px;
   }
@@ -1392,7 +1166,6 @@
   /* ========================================
      RESPONSIVE
      ======================================== */
-
   @media (max-width: 992px) {
     .walkin-detail-wrapper {
       grid-template-columns: 1fr;
@@ -1406,46 +1179,36 @@
       text-align: center;
       padding: 20px;
     }
-
     .company-info h1 {
       font-size: 24px;
     }
-
     .company-name {
       justify-content: center;
     }
-
     .walkin-quick-details {
       grid-template-columns: 1fr 1fr;
       padding: 16px;
     }
-
-    .walkin-actions {
+    .action-buttons {
       flex-direction: column;
     }
-
-    .walkin-actions .btn {
+    .action-buttons .btn {
       width: 100%;
       justify-content: center;
     }
-
     .details-grid {
       grid-template-columns: 1fr;
     }
-
     .back-to-browse {
       flex-direction: column;
     }
-
     .back-to-browse .btn {
       width: 100%;
       justify-content: center;
     }
-
     .countdown-timer .time-value {
       font-size: 24px;
     }
-
     .breadcrumb {
       font-size: 13px;
     }
@@ -1455,46 +1218,36 @@
     .walkin-company-header {
       padding: 16px;
     }
-
     .company-logo img,
     .company-logo-placeholder {
       width: 80px;
       height: 80px;
     }
-
     .company-info h1 {
       font-size: 20px;
     }
-
     .walkin-quick-details {
       grid-template-columns: 1fr;
     }
-
     .quick-detail {
       padding: 8px 0;
       border-bottom: 1px solid #f1f5f9;
     }
-
     .quick-detail:last-child {
       border-bottom: none;
     }
-
     .faq-question {
       padding: 12px 14px;
     }
-
     .faq-answer {
       padding: 0 14px 12px 38px;
     }
-
     .detail-card {
       padding: 16px;
     }
-
     .countdown-timer {
       gap: 8px;
     }
-
     .countdown-timer .time-value {
       font-size: 20px;
     }

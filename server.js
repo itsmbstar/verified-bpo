@@ -10,6 +10,7 @@ const NodeCache = require('node-cache');
 const Fuse = require('fuse.js');
 const slugify = require('slugify');
 const connectFlash = require('connect-flash');
+const multer = require('multer');
 
 dotenv.config();
 
@@ -29,7 +30,8 @@ const {
   addDoc,
   orderBy,
   limit,
-  increment
+  increment,
+  startAfter
 } = require('firebase/firestore');
 
 const app = express();
@@ -41,25 +43,37 @@ const cache = new NodeCache({
   useClones: false
 });
 
+// ===== MULTER SETUP (for blog featured images) =====
+const storage = multer.diskStorage({
+  destination: function (req, file, cb) {
+    cb(null, 'public/uploads/')
+  },
+  filename: function (req, file, cb) {
+    const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+    cb(null, 'blog-' + uniqueSuffix + path.extname(file.originalname));
+  }
+});
+const upload = multer({ 
+  storage: storage,
+  limits: { fileSize: 5 * 1024 * 1024 },
+  fileFilter: function (req, file, cb) {
+    const filetypes = /jpeg|jpg|png|gif|webp/;
+    const mimetype = filetypes.test(file.mimetype);
+    const extname = filetypes.test(path.extname(file.originalname).toLowerCase());
+    if (mimetype && extname) return cb(null, true);
+    cb(new Error('Only images are allowed'));
+  }
+});
+
 // ===== MIDDLEWARE =====
 app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: [
-        "'self'",
-        "'unsafe-inline'",   // ← allows inline <script> and event handlers
-        "https://cdnjs.cloudflare.com",
-        "https://www.google.com"
-      ],
-      scriptSrcAttr: ["'unsafe-inline'"],   // ← explicitly allows inline event handlers like onclick
-      styleSrc: [
-        "'self'",
-        "'unsafe-inline'",
-        "https://cdnjs.cloudflare.com",
-        "https://fonts.googleapis.com"
-      ],
-      imgSrc: ["'self'", "data:", "https:"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://www.google.com"],
+      scriptSrcAttr: ["'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"],
+      imgSrc: ["'self'", "data:", "https:", "http://localhost:3001"],
       fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdnjs.cloudflare.com"],
       connectSrc: ["'self'", "https://firestore.googleapis.com"]
     }
@@ -80,6 +94,8 @@ app.use('/api/', limiter);
 
 // Static files
 app.use(express.static(path.join(__dirname, 'public')));
+app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
 
@@ -126,7 +142,7 @@ try {
   process.exit(1);
 }
 
-// ===== ENCRYPTION (from live) =====
+// ===== ENCRYPTION =====
 function encryptData(text) {
   if (!text) return '';
   try {
@@ -163,6 +179,31 @@ function decryptData(encryptedText) {
 }
 
 // ===== HELPERS =====
+const CITIES = [
+  { name: 'Mumbai', slug: 'mumbai', state: 'Maharashtra' },
+  { name: 'Bangalore', slug: 'bangalore', state: 'Karnataka' },
+  { name: 'Pune', slug: 'pune', state: 'Maharashtra' },
+  { name: 'Hyderabad', slug: 'hyderabad', state: 'Telangana' },
+  { name: 'Chennai', slug: 'chennai', state: 'Tamil Nadu' },
+  { name: 'Delhi', slug: 'delhi', state: 'Delhi' },
+  { name: 'Kolkata', slug: 'kolkata', state: 'West Bengal' },
+  { name: 'Ahmedabad', slug: 'ahmedabad', state: 'Gujarat' },
+  { name: 'Noida', slug: 'noida', state: 'Uttar Pradesh' },
+  { name: 'Gurgaon', slug: 'gurgaon', state: 'Haryana' }
+];
+
+function formatBlogDate(date) {
+  if (!date) return 'Recent';
+  let dateObj;
+  if (typeof date === 'object' && date.toDate) {
+    dateObj = date.toDate();
+  } else {
+    dateObj = new Date(date);
+  }
+  if (isNaN(dateObj.getTime())) return 'Recent';
+  return dateObj.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
 function formatDate(dateString) {
   if (!dateString) return '';
   const date = new Date(dateString);
@@ -203,7 +244,6 @@ function generateMeta(title, description, keywords = '') {
 }
 
 function generateJobSchema(job) {
-  // Safely convert timestamp to ISO string
   let datePosted = new Date().toISOString();
   if (job.timestamp) {
     try {
@@ -246,9 +286,43 @@ function generateJobSchema(job) {
   return schema;
 }
 
+function generateBlogSchema(post) {
+  let datePublished = new Date().toISOString();
+  let dateModified = new Date().toISOString();
+  
+  if (post.createdAt) {
+    try {
+      const d = new Date(post.createdAt);
+      if (!isNaN(d.getTime())) datePublished = d.toISOString();
+    } catch (e) {}
+  }
+  if (post.updatedAt) {
+    try {
+      const d = new Date(post.updatedAt);
+      if (!isNaN(d.getTime())) dateModified = d.toISOString();
+    } catch (e) {}
+  }
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "headline": post.title || '',
+    "description": post.excerpt || (post.title ? post.title.substring(0, 160) : ''),
+    "author": {
+      "@type": "Person",
+      "name": post.author || "VerifiedBPO Team"
+    },
+    "datePublished": datePublished,
+    "dateModified": dateModified,
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": process.env.SITE_URL + '/blog/' + post.slug
+    }
+  };
+}
+
 function requireAdmin(req, res, next) {
   if (!req.session.admin) {
-    // If it's an API request, return JSON error (no redirect)
     if (req.path.startsWith('/api/')) {
       return res.status(401).json({ success: false, message: 'Unauthorized. Please login.' });
     }
@@ -259,19 +333,6 @@ function requireAdmin(req, res, next) {
 }
 
 // ===== DATABASE HELPERS =====
-const CITIES = [
-  { name: 'Mumbai', slug: 'mumbai' },
-  { name: 'Bangalore', slug: 'bangalore' },
-  { name: 'Pune', slug: 'pune' },
-  { name: 'Hyderabad', slug: 'hyderabad' },
-  { name: 'Chennai', slug: 'chennai' },
-  { name: 'Delhi', slug: 'delhi' },
-  { name: 'Kolkata', slug: 'kolkata' },
-  { name: 'Ahmedabad', slug: 'ahmedabad' },
-  { name: 'Noida', slug: 'noida' },
-  { name: 'Gurgaon', slug: 'gurgaon' }
-];
-
 async function getJobs(filters = {}, page = 1, perPage = 20) {
   const cacheKey = `jobs_${JSON.stringify(filters)}_${page}_${perPage}`;
   const cached = cache.get(cacheKey);
@@ -279,8 +340,6 @@ async function getJobs(filters = {}, page = 1, perPage = 20) {
 
   try {
     let constraints = [];
-
-    // Apply filters (where clauses)
     if (filters.city) {
       const cityObj = CITIES.find(c => c.slug === filters.city || c.name === filters.city);
       if (cityObj) constraints.push(where('workLocation', '==', cityObj.name));
@@ -289,13 +348,10 @@ async function getJobs(filters = {}, page = 1, perPage = 20) {
     if (filters.workMode) constraints.push(where('workMode', '==', filters.workMode));
     if (filters.shiftType) constraints.push(where('shiftType', '==', filters.shiftType));
     if (filters.company) constraints.push(where('companyName', '==', filters.company));
-
-    // ⚠️ Only add orderBy if NO filters are applied
-    // This avoids composite index requirements
+    
     if (Object.keys(filters).length === 0) {
       constraints.push(orderBy('timestamp', 'desc'));
     }
-
     constraints.push(limit(perPage));
 
     const q = query(collection(db, 'jobs'), ...constraints);
@@ -381,6 +437,12 @@ async function getCompanies() {
   }
 }
 
+function getReadingTime(content) {
+  if (!content) return 1;
+  const words = content.replace(/<[^>]*>/g, '').split(/\s+/).length;
+  return Math.max(1, Math.ceil(words / 200));
+}
+
 // ===== SMART SEARCH =====
 async function smartSearch(queryText) {
   const cacheKey = `search_${queryText.toLowerCase().trim()}`;
@@ -398,6 +460,7 @@ async function smartSearch(queryText) {
       ],
       threshold: 0.4,
       includeScore: true,
+      includeMatches: true,
       minMatchCharLength: 2,
       ignoreLocation: true,
       shouldSort: true,
@@ -406,7 +469,7 @@ async function smartSearch(queryText) {
     };
     const fuse = new Fuse(allJobs, options);
     const results = fuse.search(queryText, { limit: 30 });
-    const searchResults = results.map(result => ({ ...result.item, _score: result.score }));
+    const searchResults = results.map(result => ({ ...result.item, _score: result.score, _matches: result.matches || [] }));
     cache.set(cacheKey, searchResults, 300);
     return searchResults;
   } catch (error) {
@@ -420,11 +483,9 @@ async function smartSearch(queryText) {
 // Homepage
 app.get('/', async (req, res) => {
   try {
-    // Get total job count
     const allJobsSnapshot = await getDocs(collection(db, 'jobs'));
     const totalJobs = allJobsSnapshot.size;
 
-    // Get latest 6 jobs (order by timestamp, not createdAt)
     const jobsSnapshot = await getDocs(
       query(collection(db, 'jobs'), orderBy('timestamp', 'desc'), limit(6))
     );
@@ -440,8 +501,8 @@ app.get('/', async (req, res) => {
     );
 
     res.render('index', {
-      jobs: jobs,
-      totalJobs: totalJobs,        // ✅ real total
+      jobs,
+      totalJobs,
       walkins,
       blogs: posts,
       hasWalkins: walkins.length > 0,
@@ -467,6 +528,7 @@ app.get('/', async (req, res) => {
     });
   }
 });
+
 // Jobs page
 app.get('/jobs', async (req, res) => {
   try {
@@ -479,6 +541,7 @@ app.get('/jobs', async (req, res) => {
     if (company) filters.company = company;
 
     let jobs = [], total = 0;
+    const searchTerm = search || '';
     if (search) {
       const results = await smartSearch(search);
       jobs = results;
@@ -496,30 +559,30 @@ app.get('/jobs', async (req, res) => {
     );
     const companies = await getCompanies();
 
-res.render('jobs', {
-  jobs,
-  total,
-  cities: CITIES,
-  companies,
-  jobTypes: ['voice', 'non-voice', 'semi-voice'],
-  workModes: ['wfh', 'onsite', 'hybrid'],
-  shiftTypes: ['day', 'night', 'rotational'],
-  currentFilters: req.query,
-  meta,
-  currentPath: '/jobs',
-  admin: req.session.admin || null,
-  page: 1,
-  pages: 1,
-  buildQueryString: (filters) => {
-    const params = new URLSearchParams();
-    Object.keys(filters).forEach(key => {
-      if (filters[key] && filters[key] !== '') params.append(key, filters[key]);
+    res.render('jobs', {
+      jobs,
+      total,
+      cities: CITIES,
+      companies,
+      jobTypes: ['voice', 'non-voice', 'semi-voice'],
+      workModes: ['wfh', 'onsite', 'hybrid'],
+      shiftTypes: ['day', 'night', 'rotational'],
+      currentFilters: req.query,
+      meta,
+      currentPath: '/jobs',
+      admin: req.session.admin || null,
+      page: parseInt(page),
+      pages: Math.ceil(total / 20) || 1,
+      searchTerm: searchTerm,
+      buildQueryString: (filters) => {
+        const params = new URLSearchParams();
+        Object.keys(filters).forEach(key => {
+          if (filters[key] && filters[key] !== '') params.append(key, filters[key]);
+        });
+        return params.toString() ? '&' + params.toString() : '';
+      }
     });
-    return params.toString() ? '&' + params.toString() : '';
-  }
-});
-  } 
-  catch (error) {
+  } catch (error) {
     console.error('Jobs error:', error);
     res.render('jobs', {
       jobs: [],
@@ -527,7 +590,6 @@ res.render('jobs', {
       meta: generateMeta(),
       admin: req.session.admin || null
     });
-    
   }
 });
 
@@ -555,12 +617,14 @@ app.get('/job/:id', async (req, res) => {
     );
     const jobSchema = generateJobSchema(job);
 
-    // Track view
     await updateDoc(doc(db, 'jobs', req.params.id), { views: increment(1) });
+
+    // Get similar jobs
+    const similarResult = await getJobs({ city: job.city || job.workLocation }, 1, 5);
 
     res.render('job-detail', {
       job,
-      similarJobs: [],
+      similarJobs: similarResult.jobs || [],
       meta,
       jobSchema: JSON.stringify(jobSchema),
       currentPath: `/job/${req.params.id}`,
@@ -579,23 +643,34 @@ app.get('/job/:id', async (req, res) => {
 // Blog listing
 app.get('/blog', async (req, res) => {
   try {
-    const posts = await getBlogPosts();
+    const { category } = req.query;
+    let posts = await getBlogPosts();
+    if (category) {
+      posts = posts.filter(p => p.category === category);
+    }
     const meta = generateMeta(
       'BPO Blog',
       'Latest insights, tips, and news about BPO jobs, career growth, and industry trends.'
     );
+    const categories = [...new Set(posts.map(p => p.category).filter(Boolean))];
     res.render('blog', {
       posts,
+      categories,
+      selectedCategory: category || '',
       meta,
       currentPath: '/blog',
-      admin: req.session.admin || null
+      admin: req.session.admin || null,
+      formatBlogDate: formatBlogDate
     });
   } catch (error) {
     console.error('Blog error:', error);
     res.render('blog', {
       posts: [],
+      categories: [],
+      selectedCategory: '',
       meta: generateMeta('Blog'),
-      admin: req.session.admin || null
+      admin: req.session.admin || null,
+      formatBlogDate: formatBlogDate
     });
   }
 });
@@ -613,13 +688,31 @@ app.get('/blog/:slug', async (req, res) => {
     }
     const post = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
     const meta = generateMeta(post.title, post.excerpt || post.title.substring(0, 160));
+
+    // Related posts (same category)
+    const allPosts = await getBlogPosts();
+    const relatedPosts = allPosts
+      .filter(p => p.id !== post.id && p.category === post.category)
+      .slice(0, 3);
+
     // Increment views
     await updateDoc(doc(db, 'blogPosts', post.id), { views: increment(1) });
+
+    // Blog schema
+    const blogSchema = generateBlogSchema(post);
+
+    // Reading time
+    const readTime = getReadingTime(post.content);
+
     res.render('blog-post', {
       post: post,
+      relatedPosts: relatedPosts,
+      blogSchema: JSON.stringify(blogSchema),
+      readTime: readTime,
       meta,
       currentPath: `/blog/${req.params.slug}`,
-      admin: req.session.admin || null
+      admin: req.session.admin || null,
+      formatBlogDate: formatBlogDate
     });
   } catch (error) {
     console.error('Blog detail error:', error);
@@ -630,6 +723,7 @@ app.get('/blog/:slug', async (req, res) => {
     });
   }
 });
+
 // Walk-in listing
 app.get('/walk-in-jobs', async (req, res) => {
   try {
@@ -758,9 +852,121 @@ app.get('/privacy', (req, res) => {
   res.render('privacy', { admin: req.session.admin || null });
 });
 
+// ===== PROGRAMMATIC SEO PAGES =====
+
+// City pages
+app.get('/jobs/in/:city', async (req, res) => {
+  try {
+    const citySlug = req.params.city;
+    const city = CITIES.find(c => c.slug === citySlug);
+    if (!city) {
+      return res.status(404).render('404', { meta: generateMeta('City Not Found'), admin: req.session.admin || null });
+    }
+    const result = await getJobs({ city: city.name }, 1, 20);
+    const meta = generateMeta(
+      `BPO Jobs in ${city.name}`,
+      `Find latest BPO jobs in ${city.name}. Voice and non-voice opportunities available.`
+    );
+    const companies = await getCompanies();
+    res.render('jobs', {
+      jobs: result.jobs,
+      total: result.total,
+      cities: CITIES,
+      companies,
+      jobTypes: ['voice', 'non-voice', 'semi-voice'],
+      workModes: ['wfh', 'onsite', 'hybrid'],
+      shiftTypes: ['day', 'night', 'rotational'],
+      currentFilters: { city: city.name },
+      meta,
+      currentPath: `/jobs/in/${citySlug}`,
+      admin: req.session.admin || null,
+      page: 1,
+      pages: 1,
+      searchTerm: ''
+    });
+  } catch (error) {
+    console.error('City jobs error:', error);
+    res.status(500).render('error', { message: 'Error loading city jobs', meta: generateMeta('Error'), admin: req.session.admin || null });
+  }
+});
+
+// Category pages
+app.get('/jobs/category/:category', async (req, res) => {
+  try {
+    const category = req.params.category;
+    const validCategories = ['voice', 'non-voice', 'semi-voice'];
+    if (!validCategories.includes(category)) {
+      return res.status(404).render('404', { meta: generateMeta('Category Not Found'), admin: req.session.admin || null });
+    }
+    const result = await getJobs({ jobType: category }, 1, 20);
+    const meta = generateMeta(
+      `${category.charAt(0).toUpperCase() + category.slice(1)} BPO Jobs`,
+      `Find ${category} BPO jobs with direct HR contact. Apply now.`
+    );
+    const companies = await getCompanies();
+    res.render('jobs', {
+      jobs: result.jobs,
+      total: result.total,
+      cities: CITIES,
+      companies,
+      jobTypes: ['voice', 'non-voice', 'semi-voice'],
+      workModes: ['wfh', 'onsite', 'hybrid'],
+      shiftTypes: ['day', 'night', 'rotational'],
+      currentFilters: { jobType: category },
+      meta,
+      currentPath: `/jobs/category/${category}`,
+      admin: req.session.admin || null,
+      page: 1,
+      pages: 1,
+      searchTerm: ''
+    });
+  } catch (error) {
+    console.error('Category jobs error:', error);
+    res.status(500).render('error', { message: 'Error loading category jobs', meta: generateMeta('Error'), admin: req.session.admin || null });
+  }
+});
+
+// Company pages
+app.get('/jobs/company/:companySlug', async (req, res) => {
+  try {
+    const companySlug = req.params.companySlug;
+    const allJobs = await getAllJobs();
+    const companyName = allJobs.find(job => 
+      slugify(job.companyName, { lower: true }) === companySlug
+    )?.companyName;
+    if (!companyName) {
+      return res.status(404).render('404', { meta: generateMeta('Company Not Found'), admin: req.session.admin || null });
+    }
+    const result = await getJobs({ company: companyName }, 1, 20);
+    const meta = generateMeta(
+      `Jobs at ${companyName}`,
+      `Find BPO jobs at ${companyName}. Direct HR contact. Apply now.`
+    );
+    const companies = await getCompanies();
+    res.render('jobs', {
+      jobs: result.jobs,
+      total: result.total,
+      cities: CITIES,
+      companies,
+      jobTypes: ['voice', 'non-voice', 'semi-voice'],
+      workModes: ['wfh', 'onsite', 'hybrid'],
+      shiftTypes: ['day', 'night', 'rotational'],
+      currentFilters: { company: companyName },
+      meta,
+      currentPath: `/jobs/company/${companySlug}`,
+      admin: req.session.admin || null,
+      page: 1,
+      pages: 1,
+      searchTerm: ''
+    });
+  } catch (error) {
+    console.error('Company jobs error:', error);
+    res.status(500).render('error', { message: 'Error loading company jobs', meta: generateMeta('Error'), admin: req.session.admin || null });
+  }
+});
+
 // ===== ADMIN ROUTES =====
 
-// Admin login page
 // Admin Login - GET
 app.get('/admin-login', (req, res) => {
   res.render('admin-login', {
@@ -806,7 +1012,6 @@ app.get('/admin-logout', (req, res) => {
   res.redirect('/');
 });
 
-// Admin dashboard
 // Admin Dashboard
 app.get('/admin', requireAdmin, async (req, res) => {
   try {
@@ -844,12 +1049,22 @@ app.get('/admin', requireAdmin, async (req, res) => {
 // Admin Jobs
 app.get('/admin/jobs', requireAdmin, async (req, res) => {
   try {
+    const { search } = req.query;
+    let jobs = [];
     const q = query(collection(db, 'jobs'), orderBy('timestamp', 'desc'));
     const snapshot = await getDocs(q);
-    const jobs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-    res.render('admin-jobs', { jobs, admin: req.session.admin });
+    jobs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    if (search) {
+      const searchLower = search.toLowerCase();
+      jobs = jobs.filter(job => 
+        job.jobRole?.toLowerCase().includes(searchLower) ||
+        job.companyName?.toLowerCase().includes(searchLower) ||
+        job.workLocation?.toLowerCase().includes(searchLower)
+      );
+    }
+    res.render('admin-jobs', { jobs, admin: req.session.admin, search: search || '' });
   } catch (error) {
-    res.render('admin-jobs', { jobs: [], admin: req.session.admin, error: 'Error loading jobs' });
+    res.render('admin-jobs', { jobs: [], admin: req.session.admin, error: 'Error loading jobs', search: '' });
   }
 });
 
@@ -874,12 +1089,18 @@ app.get('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
 // Admin Blog
 app.get('/admin/blog', requireAdmin, async (req, res) => {
   try {
-    const q = query(collection(db, 'blogPosts'), orderBy('createdAt', 'desc'));
-    const snapshot = await getDocs(q);
-    const posts = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-    res.render('admin-blog', { posts, admin: req.session.admin });
+    const { search } = req.query;
+    let posts = await getBlogPosts();
+    if (search) {
+      const searchLower = search.toLowerCase();
+      posts = posts.filter(post => 
+        post.title?.toLowerCase().includes(searchLower) ||
+        post.category?.toLowerCase().includes(searchLower)
+      );
+    }
+    res.render('admin-blog', { posts, admin: req.session.admin, search: search || '' });
   } catch (error) {
-    res.render('admin-blog', { posts: [], admin: req.session.admin, error: 'Error loading posts' });
+    res.render('admin-blog', { posts: [], admin: req.session.admin, error: 'Error loading posts', search: '' });
   }
 });
 
@@ -901,11 +1122,30 @@ app.get('/admin/blog/edit/:id', requireAdmin, async (req, res) => {
 // Admin Walk-ins
 app.get('/admin/walkins', requireAdmin, async (req, res) => {
   try {
+    const { search } = req.query;
     const snapshot = await getDocs(query(collection(db, 'walkins'), orderBy('dateTimestamp', 'desc')));
-    const walkins = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-    res.render('admin-walkins', { walkins, cities: CITIES, admin: req.session.admin });
+    let walkins = snapshot.docs.map(d => {
+      const data = d.data();
+      const status = getWalkinStatus(data.dateTimestamp);
+      return { 
+        id: d.id, 
+        ...data, 
+        status: status,
+        formattedDate: formatDate(data.date)
+      };
+    });
+    if (search) {
+      const searchLower = search.toLowerCase();
+      walkins = walkins.filter(w => 
+        w.title?.toLowerCase().includes(searchLower) ||
+        w.companyName?.toLowerCase().includes(searchLower) ||
+        w.city?.toLowerCase().includes(searchLower)
+      );
+    }
+    res.render('admin-walkins', { walkins, cities: CITIES, admin: req.session.admin, search: search || '' });
   } catch (error) {
-    res.render('admin-walkins', { walkins: [], cities: CITIES, admin: req.session.admin });
+    console.error('Admin walkins error:', error);
+    res.render('admin-walkins', { walkins: [], cities: CITIES, admin: req.session.admin, search: '' });
   }
 });
 
@@ -924,204 +1164,7 @@ app.get('/admin/walkins/edit/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// ===== API ROUTES =====
-
-// Create job
-app.post('/api/admin/jobs', requireAdmin, async (req, res) => {
-  try {
-    const { jobRole, companyName, workLocation, experience, qualification, package: pkg, skills, description, voiceType, shiftType, workMode, hrNumber, hrWhatsapp, hrEmail, applyLink } = req.body;
-    if (!jobRole || !companyName || !workLocation || !description) {
-      return res.status(400).json({ success: false, message: 'Required fields missing' });
-    }
-    const jobData = {
-      jobRole, companyName, workLocation, experience: experience || 'Fresher',
-      qualification: qualification || '', package: pkg || 'Competitive', skills: skills || '',
-      description, voiceType: voiceType || 'voice', shiftType: shiftType || 'day',
-      workMode: workMode || 'onsite', applyLink: applyLink || '',
-      hrNumberEncrypted: hrNumber ? encryptData(hrNumber) : null,
-      hrWhatsappEncrypted: hrWhatsapp ? encryptData(hrWhatsapp) : null,
-      hrEmailEncrypted: hrEmail ? encryptData(hrEmail) : null,
-      timestamp: new Date(), clicks: 0, views: 0
-    };
-    const docRef = await addDoc(collection(db, 'jobs'), jobData);
-    cache.flushAll();
-    res.json({ success: true, jobId: docRef.id, message: '✅ Job posted successfully!' });
-  } catch (error) {
-    console.error('Create job error:', error);
-    res.status(500).json({ success: false, message: 'Error creating job' });
-  }
-});
-
-// Update job
-app.put('/api/admin/jobs/:id', requireAdmin, async (req, res) => {
-  try {
-    const { jobRole, companyName, workLocation, experience, qualification, package: pkg, skills, description, voiceType, shiftType, workMode, hrNumber, hrWhatsapp, hrEmail, applyLink } = req.body;
-    const updateData = {
-      jobRole, companyName, workLocation, experience: experience || 'Fresher',
-      qualification: qualification || '', package: pkg || 'Competitive', skills: skills || '',
-      description, voiceType: voiceType || 'voice', shiftType: shiftType || 'day',
-      workMode: workMode || 'onsite', applyLink: applyLink || '',
-      hrNumberEncrypted: hrNumber ? encryptData(hrNumber) : null,
-      hrWhatsappEncrypted: hrWhatsapp ? encryptData(hrWhatsapp) : null,
-      hrEmailEncrypted: hrEmail ? encryptData(hrEmail) : null,
-      updatedAt: new Date()
-    };
-    await updateDoc(doc(db, 'jobs', req.params.id), updateData);
-    cache.flushAll();
-    res.json({ success: true, message: '✅ Job updated successfully!' });
-  } catch (error) {
-    console.error('Update job error:', error);
-    res.status(500).json({ success: false, message: 'Error updating job' });
-  }
-});
-
-// Delete job
-app.delete('/api/admin/jobs/:id', requireAdmin, async (req, res) => {
-  try {
-    await deleteDoc(doc(db, 'jobs', req.params.id));
-    cache.flushAll();
-    res.json({ success: true, message: '✅ Job deleted successfully!' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Error deleting job' });
-  }
-});
-
-// Create blog post
-app.post('/api/admin/blog', requireAdmin, async (req, res) => {
-  try {
-    const { title, category, content, excerpt, seoTitle, seoDescription, seoKeywords } = req.body;
-    if (!title || !content || !category) return res.status(400).json({ success: false, message: 'Required fields missing' });
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-    const postData = {
-      title, category, content, excerpt: excerpt || content.substring(0, 150), slug,
-      seoTitle: seoTitle || title, seoDescription: seoDescription || excerpt || content.substring(0, 160),
-      seoKeywords: seoKeywords || '', createdAt: new Date(), updatedAt: new Date(), views: 0
-    };
-    const docRef = await addDoc(collection(db, 'blogPosts'), postData);
-    cache.flushAll();
-    res.json({ success: true, postId: docRef.id, message: '✅ Blog post created!' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Error creating blog post' });
-  }
-});
-
-// Update blog post
-app.put('/api/admin/blog/:id', requireAdmin, async (req, res) => {
-  try {
-    const { title, category, content, excerpt, seoTitle, seoDescription, seoKeywords } = req.body;
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
-    const updateData = {
-      title, category, content, excerpt: excerpt || content.substring(0, 150), slug,
-      seoTitle: seoTitle || title, seoDescription: seoDescription || excerpt || content.substring(0, 160),
-      seoKeywords: seoKeywords || '', updatedAt: new Date()
-    };
-    await updateDoc(doc(db, 'blogPosts', req.params.id), updateData);
-    cache.flushAll();
-    res.json({ success: true, message: '✅ Blog post updated!' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Error updating blog post' });
-  }
-});
-
-// Delete blog post
-app.delete('/api/admin/blog/:id', requireAdmin, async (req, res) => {
-  try {
-    await deleteDoc(doc(db, 'blogPosts', req.params.id));
-    cache.flushAll();
-    res.json({ success: true, message: '✅ Blog post deleted!' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Error deleting blog post' });
-  }
-});
-
-// Create walk-in
-app.post('/api/admin/walkin', requireAdmin, async (req, res) => {
-  try {
-    const data = req.body;
-    data.dateTimestamp = new Date(data.date).getTime();
-    data.slug = slugify(`${data.role}-${data.companyName}-${Date.now()}`, { lower: true });
-    data.verified = data.verified === 'on';
-    data.timestamp = Date.now();
-    data.clicks = 0;
-    await addDoc(collection(db, 'walkins'), data);
-    cache.flushAll();
-    res.json({ success: true, message: '✅ Walk-in added successfully!' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Error adding walk-in' });
-  }
-});
-
-// Update walk-in
-app.put('/api/admin/walkin/:id', requireAdmin, async (req, res) => {
-  try {
-    const data = req.body;
-    data.dateTimestamp = new Date(data.date).getTime();
-    data.slug = slugify(`${data.role}-${data.companyName}-${Date.now()}`, { lower: true });
-    data.verified = data.verified === 'on';
-    data.updatedAt = new Date();
-    await updateDoc(doc(db, 'walkins', req.params.id), data);
-    cache.flushAll();
-    res.json({ success: true, message: '✅ Walk-in updated successfully!' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Error updating walk-in' });
-  }
-});
-
-// Delete walk-in
-app.delete('/api/admin/walkin/:id', requireAdmin, async (req, res) => {
-  try {
-    await deleteDoc(doc(db, 'walkins', req.params.id));
-    cache.flushAll();
-    res.json({ success: true, message: '✅ Walk-in deleted!' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Error deleting walk-in' });
-  }
-});
-
-// ===== SITEMAP & ROBOTS =====
-app.get('/sitemap.xml', async (req, res) => {
-  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
-  const jobs = await getAllJobs();
-  const posts = await getBlogPosts();
-  const walkins = await getWalkins();
-  let urls = [
-    { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
-    { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
-    { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
-    { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 }
-  ];
-  jobs.forEach(job => urls.push({ loc: `${baseUrl}/job/${job.id}`, changefreq: 'weekly', priority: 0.8 }));
-  posts.forEach(post => urls.push({ loc: `${baseUrl}/blog/${post.slug}`, changefreq: 'weekly', priority: 0.7 }));
-  walkins.forEach(w => urls.push({ loc: `${baseUrl}/walk-in/${w.slug}`, changefreq: 'daily', priority: 0.8 }));
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${urls.map(u => `  <url><loc>${u.loc}</loc><changefreq>${u.changefreq}</changefreq><priority>${u.priority}</priority></url>`).join('\n')}
-</urlset>`;
-  res.header('Content-Type', 'application/xml');
-  res.send(xml);
-});
-
-app.get('/robots.txt', (req, res) => {
-  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
-  res.send(`User-agent: *
-Allow: /
-Disallow: /admin
-Sitemap: ${baseUrl}/sitemap.xml`);
-});
-
-// ===== CONTACT FORM API =====
-app.post('/api/contact', async (req, res) => {
-  try {
-    const { name, email, message } = req.body;
-    if (!name || !email || !message) return res.status(400).json({ success: false, message: 'All fields are required.' });
-    console.log(`Contact from ${name} (${email}): ${message}`);
-    res.json({ success: true, message: 'Message received. We\'ll get back to you soon.' });
-  } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error.' });
-  }
-});
-
-// ===== ADMIN POST ROUTES (Traditional Form Submission) =====
+// ===== ADMIN POST ROUTES =====
 
 // --- JOBS ---
 app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
@@ -1179,13 +1222,16 @@ app.post('/admin/jobs/delete/:id', requireAdmin, async (req, res) => {
 });
 
 // --- BLOG ---
-app.post('/admin/blog/add', requireAdmin, async (req, res) => {
+app.post('/admin/blog/add', requireAdmin, upload.single('featuredImage'), async (req, res) => {
   try {
     const data = req.body;
     data.slug = slugify(data.title, { lower: true });
     data.createdAt = new Date();
     data.updatedAt = new Date();
     data.views = 0;
+    if (req.file) {
+      data.featuredImage = '/uploads/' + req.file.filename;
+    }
     await addDoc(collection(db, 'blogPosts'), data);
     cache.flushAll();
     req.flash('success', '✅ Blog post added!');
@@ -1197,12 +1243,15 @@ app.post('/admin/blog/add', requireAdmin, async (req, res) => {
   }
 });
 
-app.post('/admin/blog/edit/:id', requireAdmin, async (req, res) => {
+app.post('/admin/blog/edit/:id', requireAdmin, upload.single('featuredImage'), async (req, res) => {
   try {
     const id = req.params.id;
     const data = req.body;
     data.slug = slugify(data.title, { lower: true });
     data.updatedAt = new Date();
+    if (req.file) {
+      data.featuredImage = '/uploads/' + req.file.filename;
+    }
     await updateDoc(doc(db, 'blogPosts', id), data);
     cache.flushAll();
     req.flash('success', '✅ Blog updated!');
@@ -1279,6 +1328,154 @@ app.post('/admin/walkins/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
+// ===== SITEMAP =====
+app.get('/sitemap.xml', async (req, res) => {
+  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
+  const jobs = await getAllJobs();
+  const posts = await getBlogPosts();
+  const walkins = await getWalkins();
+  
+  let urls = [
+    { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
+    { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
+    { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
+    { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 },
+    { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: 0.5 },
+    { loc: `${baseUrl}/contact`, changefreq: 'monthly', priority: 0.5 }
+  ];
+  
+  jobs.forEach(job => urls.push({ 
+    loc: `${baseUrl}/job/${job.id}`, 
+    changefreq: 'weekly', 
+    priority: 0.8,
+    lastmod: job.timestamp ? new Date(job.timestamp).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+  }));
+  
+  posts.forEach(post => urls.push({ 
+    loc: `${baseUrl}/blog/${post.slug}`, 
+    changefreq: 'weekly', 
+    priority: 0.7,
+    lastmod: post.updatedAt ? new Date(post.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+  }));
+  
+  walkins.forEach(w => urls.push({ 
+    loc: `${baseUrl}/walk-in/${w.slug}`, 
+    changefreq: 'daily', 
+    priority: 0.8,
+    lastmod: new Date().toISOString().split('T')[0]
+  }));
+
+  // City pages
+  CITIES.forEach(city => {
+    urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
+  });
+
+  // Category pages
+  ['voice', 'non-voice', 'semi-voice'].forEach(cat => {
+    urls.push({ loc: `${baseUrl}/jobs/category/${cat}`, changefreq: 'daily', priority: 0.8 });
+  });
+
+  // Company pages (top 20 companies)
+  const companies = await getCompanies();
+  companies.slice(0, 20).forEach(company => {
+    const slug = slugify(company, { lower: true });
+    urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
+  });
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.map(u => `  <url>
+    <loc>${u.loc}</loc>
+    ${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`).join('\n')}
+</urlset>`;
+  res.header('Content-Type', 'application/xml');
+  res.send(xml);
+});
+
+// ===== ROBOTS.TXT =====
+app.get('/robots.txt', (req, res) => {
+  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
+  res.send(`User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /api/
+Disallow: /admin/
+Sitemap: ${baseUrl}/sitemap.xml
+Host: ${baseUrl}`);
+});
+
+// ===== CONTACT FORM API =====
+app.post('/api/contact', async (req, res) => {
+  try {
+    const { name, email, message } = req.body;
+    if (!name || !email || !message) return res.status(400).json({ success: false, message: 'All fields are required.' });
+    console.log(`Contact from ${name} (${email}): ${message}`);
+    res.json({ success: true, message: 'Message received. We\'ll get back to you soon.' });
+  } catch (error) {
+    res.status(500).json({ success: false, message: 'Server error.' });
+  }
+});
+
+// Search suggestions API
+app.get('/api/search-suggestions', async (req, res) => {
+  try {
+    const query = req.query.q || '';
+    if (query.length < 2) return res.json([]);
+    const allJobs = await getAllJobs();
+    const options = {
+      keys: ['jobRole', 'companyName'],
+      threshold: 0.4,
+      limit: 6,
+      includeScore: true
+    };
+    const fuse = new Fuse(allJobs, options);
+    const results = fuse.search(query);
+    const suggestions = results.map(r => ({
+      id: r.item.id,
+      jobRole: r.item.jobRole,
+      companyName: r.item.companyName
+    }));
+    res.json(suggestions);
+  } catch (error) {
+    console.error('Suggestions error:', error);
+    res.status(500).json([]);
+  }
+});
+
+// Track walk-in click
+app.post('/api/track-walkin-click', async (req, res) => {
+  try {
+    const { slug, action } = req.body;
+    const q = query(collection(db, 'walkins'), where('slug', '==', slug));
+    const snapshot = await getDocs(q);
+    if (!snapshot.empty) {
+      await updateDoc(doc(db, 'walkins', snapshot.docs[0].id), { clicks: increment(1) });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false });
+  }
+});
+
+// Track share
+app.post('/api/track-share', async (req, res) => {
+  try {
+    const { slug, platform } = req.body;
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false });
+  }
+});
+
+// Track filter
+app.post('/api/track-filter', async (req, res) => {
+  res.json({ success: true });
+});
+
 // ===== 404 & ERROR HANDLERS =====
 app.use((req, res) => {
   res.status(404).render('404', {
@@ -1294,56 +1491,12 @@ app.use((err, req, res, next) => {
     admin: req.session.admin || null
   });
 });
-// Job detail
-app.get('/job/:id', async (req, res) => {
-  console.log('🔍 Job detail requested for ID:', req.params.id); // DEBUG
-  try {
-    const jobDoc = await getDoc(doc(db, 'jobs', req.params.id));
-    if (!jobDoc.exists()) {
-      console.log('❌ Job not found:', req.params.id);
-      return res.status(404).render('404', {
-        meta: generateMeta('Job Not Found'),
-        currentPath: req.path,
-        admin: req.session.admin || null
-      });
-    }
 
-    const job = { id: jobDoc.id, ...jobDoc.data() };
-    // Decrypt HR data if present
-    if (job.hrNumberEncrypted) job.hrNumber = decryptData(job.hrNumberEncrypted);
-    if (job.hrWhatsappEncrypted) job.hrWhatsapp = decryptData(job.hrWhatsappEncrypted);
-    if (job.hrEmailEncrypted) job.hrEmail = decryptData(job.hrEmailEncrypted);
-
-    const meta = generateMeta(
-      `${job.jobRole} at ${job.companyName}`,
-      `${job.jobRole} job at ${job.companyName} in ${job.workLocation}. ${(job.description || '').substring(0, 160)}`
-    );
-    const jobSchema = generateJobSchema(job);
-
-    // Increment view count (optional)
-    await updateDoc(doc(db, 'jobs', req.params.id), { views: increment(1) });
-
-    console.log('✅ Rendering job detail for:', job.jobRole);
-    res.render('job-detail', {
-      job,
-      similarJobs: [],
-      meta,
-      jobSchema: JSON.stringify(jobSchema),
-      currentPath: `/job/${req.params.id}`,
-      admin: req.session.admin || null
-    });
-  } catch (error) {
-    console.error('Job detail error:', error);
-    res.status(500).render('error', {
-      message: 'Error loading job details',
-      meta: generateMeta('Error'),
-      admin: req.session.admin || null
-    });
-  }
-});
 // ===== START =====
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
   console.log(`✅ Server running on http://localhost:${PORT}`);
   console.log(`📊 Admin: http://localhost:${PORT}/admin-login`);
 });
+
+module.exports = app;

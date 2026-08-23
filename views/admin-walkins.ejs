@@ -44,7 +44,7 @@
                   <td style="padding: 12px;"><%= walkin.city %></td>
                   <td style="padding: 12px;"><%= new Date(walkin.dateTimestamp).toLocaleDateString('en-IN') %></td>
                   <td style="padding: 12px;">
-                    <span class="status-badge <%= walkin.status %>"><%= walkin.status.toUpperCase() %></span>
+                    <span class="status-badge <%= walkin.status || 'expired' %>"><%= (walkin.status || 'expired').toUpperCase() %></span>
                   </td>
                   <td style="padding: 12px; text-align: center;">
                     <a href="/admin/walkins/edit/<%= walkin.id %>" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px; text-decoration: none;">Edit</a>

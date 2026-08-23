@@ -1,4 +1,4 @@
-<%- include('partials/head', { 
+<%- include('partials/head', {
   title: 'Edit Blog Post - Admin | VerifiedBPO',
   description: 'Edit blog post',
   noIndex: true,
@@ -8,18 +8,23 @@
 <%- include('partials/navbar') %>
 
 <style>
-  /* same as above */
-  .admin-form-container { max-width: 800px; margin: 40px auto; padding: 0 20px; }
-  .admin-form { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; }
-  .admin-form h1 { color: #0F172A; margin-bottom: 10px; }
-  .admin-form .subtitle { color: #6b7280; margin-bottom: 30px; }
+  /* same as add form */
+  .admin-form-container { max-width: 900px; margin: 40px auto; padding: 0 20px; }
+  .admin-form { background: white; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); border: 1px solid #e5e7eb; }
+  .admin-form h1 { color: #0F172A; margin-bottom: 8px; font-size: 28px; }
+  .admin-form .subtitle { color: #6b7280; margin-bottom: 30px; font-size: 15px; }
   .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
   .form-group { margin-bottom: 20px; }
   .form-group.full-width { grid-column: 1 / -1; }
   .form-group label { display: block; font-weight: 600; color: #0F172A; margin-bottom: 6px; font-size: 14px; }
   .form-group label .required { color: #ef4444; }
-  .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px; transition: border-color 0.2s; background: #fafafa; }
-  .form-group input:focus, .form-group textarea:focus, .form-group select:focus { outline: none; border-color: #F97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.1); background: white; }
+  .form-group input, .form-group textarea, .form-group select {
+    width: 100%; padding: 10px 14px; border: 1px solid #d1d5db; border-radius: 8px; font-size: 14px;
+    transition: border-color 0.2s; background: #fafafa; font-family: inherit;
+  }
+  .form-group input:focus, .form-group textarea:focus, .form-group select:focus {
+    outline: none; border-color: #F97316; box-shadow: 0 0 0 3px rgba(249,115,22,0.1); background: white;
+  }
   .form-group textarea { resize: vertical; min-height: 100px; }
   .form-group .help-text { font-size: 12px; color: #6b7280; margin-top: 4px; }
   .form-actions { grid-column: 1 / -1; display: flex; gap: 15px; margin-top: 10px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
@@ -27,10 +32,15 @@
   .btn-submit:hover { background: #ea580c; }
   .btn-cancel { background: #f3f4f6; color: #374151; padding: 12px 30px; border: none; border-radius: 8px; font-size: 16px; font-weight: 600; cursor: pointer; text-decoration: none; text-align: center; transition: background 0.2s; }
   .btn-cancel:hover { background: #e5e7eb; }
-  .checkbox-group { display: flex; align-items: center; gap: 10px; padding-top: 8px; }
-  .checkbox-group input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; }
-  .checkbox-group label { margin: 0; cursor: pointer; }
-  @media (max-width: 768px) { .form-grid { grid-template-columns: 1fr; } .admin-form { padding: 20px; } .form-actions { flex-direction: column; } .btn-submit, .btn-cancel { width: 100%; text-align: center; } }
+  .section-divider { grid-column: 1 / -1; margin-top: 20px; padding-top: 20px; border-top: 1px solid #e5e7eb; }
+  .section-title { font-size: 16px; font-weight: 700; color: #0F172A; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .section-title i { color: #0066cc; }
+  @media (max-width: 768px) {
+    .form-grid { grid-template-columns: 1fr; }
+    .admin-form { padding: 20px; }
+    .form-actions { flex-direction: column; }
+    .btn-submit, .btn-cancel { width: 100%; text-align: center; }
+  }
 </style>
 
 <div class="admin-form-container">
@@ -40,13 +50,20 @@
 
     <form method="POST" action="/admin/blog/edit/<%= post.id %>">
       <div class="form-grid">
+
+        <!-- ===== CONTENT SECTION ===== -->
+        <div class="form-group full-width">
+          <div class="section-title"><i class="fas fa-file-alt"></i> Content</div>
+        </div>
+
         <!-- Title -->
         <div class="form-group full-width">
           <label>Title <span class="required">*</span></label>
-          <input type="text" name="title" required value="<%= post.title %>">
+          <input type="text" name="title" required value="<%= post.title %>" id="blogTitle">
+          <div class="help-text">This will also generate the slug automatically</div>
         </div>
 
-        <!-- Category -->
+        <!-- Category & Author -->
         <div class="form-group">
           <label>Category <span class="required">*</span></label>
           <select name="category" required>
@@ -57,47 +74,87 @@
           </select>
         </div>
 
-        <!-- Excerpt -->
         <div class="form-group">
+          <label>Author</label>
+          <input type="text" name="author" placeholder="e.g., VerifiedBPO Team" value="<%= post.author || 'VerifiedBPO Team' %>">
+        </div>
+
+        <!-- Excerpt -->
+        <div class="form-group full-width">
           <label>Excerpt</label>
           <textarea name="excerpt" rows="3"><%= post.excerpt || '' %></textarea>
+          <div class="help-text">Brief summary for search engines and social media (max 160 characters)</div>
         </div>
 
         <!-- Content -->
         <div class="form-group full-width">
           <label>Content <span class="required">*</span></label>
-          <textarea name="content" required rows="12"><%= post.content %></textarea>
-          <div class="help-text">HTML tags are allowed.</div>
+          <textarea name="content" required rows="14" id="blogContent"><%= post.content %></textarea>
+          <div class="help-text">HTML tags are allowed. Use headings, lists, and paragraphs.</div>
         </div>
 
-        <!-- SEO Details -->
-        <div class="form-group full-width" style="margin-top: 10px; padding-top: 16px; border-top: 1px solid #E5E7EB;">
-          <h3 style="font-size: 16px; font-weight: 700; margin-bottom: 16px;">🔍 SEO Settings</h3>
+        <!-- ===== SEO SECTION ===== -->
+        <div class="form-group full-width section-divider">
+          <div class="section-title"><i class="fas fa-search"></i> SEO Settings</div>
         </div>
 
+        <!-- SEO Title -->
         <div class="form-group">
           <label>SEO Title</label>
-          <input type="text" name="seoTitle" value="<%= post.seoTitle || '' %>" placeholder="Optional title for search engines">
+          <input type="text" name="seoTitle" value="<%= post.seoTitle || '' %>" placeholder="Optional title for search engines (max 60 chars)">
+          <div class="help-text">Leave blank to use the main title</div>
         </div>
 
+        <!-- Slug (read-only) -->
         <div class="form-group">
+          <label>Slug</label>
+          <input type="text" id="blogSlug" value="<%= post.slug %>" readonly style="background:#f1f5f9; cursor:not-allowed;">
+          <div class="help-text">Auto‑generated from the title</div>
+        </div>
+
+        <!-- Meta Description -->
+        <div class="form-group full-width">
           <label>Meta Description</label>
           <textarea name="seoDescription" rows="2"><%= post.seoDescription || '' %></textarea>
+          <div class="help-text">Leave blank to use the excerpt</div>
         </div>
 
+        <!-- Keywords -->
         <div class="form-group full-width">
           <label>Keywords</label>
-          <input type="text" name="seoKeywords" value="<%= post.seoKeywords || '' %>" placeholder="keyword1, keyword2">
+          <input type="text" name="seoKeywords" value="<%= post.seoKeywords || '' %>" placeholder="keyword1, keyword2, keyword3">
+          <div class="help-text">Comma separated</div>
         </div>
 
-        <!-- Actions -->
+        <!-- ===== ACTIONS ===== -->
         <div class="form-actions">
           <button type="submit" class="btn-submit">✅ Update Post</button>
           <a href="/admin/blog" class="btn-cancel">Cancel</a>
         </div>
+
       </div>
     </form>
   </div>
 </div>
 
 <%- include('partials/footer') %>
+
+<script>
+  (function() {
+    'use strict';
+
+    const titleInput = document.getElementById('blogTitle');
+    const slugInput = document.getElementById('blogSlug');
+
+    if (titleInput && slugInput) {
+      titleInput.addEventListener('input', function() {
+        const slug = this.value
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, '-')
+          .replace(/^-+|-+$/g, '');
+        slugInput.value = slug;
+      });
+    }
+
+  })();
+</script>

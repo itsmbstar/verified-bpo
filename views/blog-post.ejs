@@ -1,4 +1,4 @@
-<%- include('partials/head', { 
+<%- include('partials/head', {
   title: post.seoTitle || post.title + ' | VerifiedBPO Blog',
   description: post.seoDescription || post.excerpt || '',
   keywords: post.seoKeywords || '',
@@ -11,46 +11,636 @@
 
 <%- include('partials/navbar') %>
 
-<div class="container">
-    <div class="blog-post-container">
-        <!-- Back to Blog -->
-        <div class="blog-back">
-            <a href="/blog">← Back to Blog</a>
-        </div>
+<main>
+  <div class="container">
+    <article class="blog-post-article">
 
-        <!-- Blog Header -->
-        <div class="blog-post-header">
-            <div class="blog-category"><%= post.category || 'General' %></div>
-            <h1><%= post.title %></h1>
-            <div class="blog-meta">
-                <span>📅 <%= new Date(post.createdAt).toLocaleDateString('en-IN', { year: 'numeric', month: 'long', day: 'numeric' }) %></span>
-                <span>👁️ <%= post.views || 0 %> views</span>
-            </div>
-        </div>
+      <!-- ===== BACK BUTTON ===== -->
+      <div class="blog-back">
+        <a href="/blog" class="btn-back">
+          <i class="fas fa-arrow-left"></i> Back to Blog
+        </a>
+      </div>
 
-        <!-- Blog Content -->
-        <div class="blog-post-content">
-            <%- post.content %>
-        </div>
+      <!-- ===== HEADER ===== -->
+      <header class="blog-post-header">
+        <div class="blog-category-tag"><%= post.category || 'General' %></div>
+        <h1 class="blog-post-title"><%= post.title %></h1>
 
-        <!-- Blog Footer -->
-        <div class="blog-post-footer">
-            <hr>
-            <div class="blog-share">
-                <p>📤 Share this article:</p>
-                <div class="share-buttons">
-                    <a href="https://twitter.com/intent/tweet?text=<%= encodeURIComponent(post.title) %>&url=<%= siteUrl %>/blog/<%= post.slug %>" target="_blank" class="btn btn-sm btn-primary">🐦 Twitter</a>
-                    <a href="https://www.linkedin.com/sharing/share-offsite/?url=<%= siteUrl %>/blog/<%= post.slug %>" target="_blank" class="btn btn-sm btn-primary">💼 LinkedIn</a>
-                    <a href="https://www.facebook.com/sharer/sharer.php?u=<%= siteUrl %>/blog/<%= post.slug %>" target="_blank" class="btn btn-sm btn-primary">📘 Facebook</a>
-                    <a href="https://wa.me/?text=<%= encodeURIComponent(post.title + ' - ' + siteUrl + '/blog/' + post.slug) %>" target="_blank" class="btn btn-sm btn-success">💬 WhatsApp</a>
+        <!-- Meta Info -->
+        <div class="blog-post-meta">
+          <div class="meta-item">
+            <i class="fas fa-user-circle"></i>
+            <span><%= post.author || 'VerifiedBPO Team' %></span>
+          </div>
+          <div class="meta-item">
+            <i class="fas fa-calendar-alt"></i>
+            <span><%= formatBlogDate(post.createdAt) %></span>
+
+          </div>
+          <div class="meta-item">
+            <i class="fas fa-clock"></i>
+            <span id="readingTime">3 min read</span>
+          </div>
+          <div class="meta-item">
+            <i class="fas fa-eye"></i>
+            <span><%= post.views || 0 %> views</span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ===== FEATURED IMAGE (optional) ===== -->
+      <% if (post.featuredImage) { %>
+        <div class="blog-post-featured-image">
+          <img src="<%= post.featuredImage %>" alt="<%= post.title %>" loading="lazy">
+        </div>
+      <% } %>
+
+      <!-- ===== CONTENT ===== -->
+      <div class="blog-post-content">
+        <%- post.content %>
+      </div>
+
+      <!-- ===== TAGS (if any) ===== -->
+      <% if (post.tags) { %>
+        <div class="blog-post-tags">
+          <span class="tags-label"><i class="fas fa-tags"></i> Tags:</span>
+          <% post.tags.split(',').forEach(function(tag) { %>
+            <a href="/blog?tag=<%= tag.trim() %>" class="tag-link"><%= tag.trim() %></a>
+          <% }); %>
+        </div>
+      <% } %>
+
+      <!-- ===== SHARE SECTION ===== -->
+      <div class="blog-post-share">
+        <span class="share-label"><i class="fas fa-share-alt"></i> Share this article:</span>
+        <div class="share-buttons">
+          <a href="https://twitter.com/intent/tweet?text=<%= encodeURIComponent(post.title) %>&url=<%= siteUrl %>/blog/<%= post.slug %>" target="_blank" rel="noopener" class="share-btn twitter" aria-label="Share on Twitter">
+            <i class="fab fa-twitter"></i>
+          </a>
+          <a href="https://www.linkedin.com/sharing/share-offsite/?url=<%= siteUrl %>/blog/<%= post.slug %>" target="_blank" rel="noopener" class="share-btn linkedin" aria-label="Share on LinkedIn">
+            <i class="fab fa-linkedin-in"></i>
+          </a>
+          <a href="https://www.facebook.com/sharer/sharer.php?u=<%= siteUrl %>/blog/<%= post.slug %>" target="_blank" rel="noopener" class="share-btn facebook" aria-label="Share on Facebook">
+            <i class="fab fa-facebook-f"></i>
+          </a>
+          <a href="https://wa.me/?text=<%= encodeURIComponent(post.title + ' - ' + siteUrl + '/blog/' + post.slug) %>" target="_blank" rel="noopener" class="share-btn whatsapp" aria-label="Share on WhatsApp">
+            <i class="fab fa-whatsapp"></i>
+          </a>
+          <button onclick="copyLink()" class="share-btn copy" aria-label="Copy link">
+            <i class="fas fa-link"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===== AUTHOR BIO ===== -->
+      <div class="blog-author-bio">
+        <div class="author-avatar">
+          <i class="fas fa-user-circle fa-4x"></i>
+        </div>
+        <div class="author-info">
+          <h4><%= post.author || 'VerifiedBPO Team' %></h4>
+          <p>BPO industry expert with years of experience in recruitment and career development. Passionate about helping professionals find their dream jobs.</p>
+        </div>
+      </div>
+
+      <!-- ===== RELATED POSTS ===== -->
+      <% if (relatedPosts && relatedPosts.length > 0) { %>
+        <section class="related-posts">
+          <h3><i class="fas fa-newspaper"></i> You might also like</h3>
+          <div class="related-posts-grid">
+            <% relatedPosts.slice(0, 3).forEach(function(rel) { %>
+              <a href="/blog/<%= rel.slug %>" class="related-post-card">
+                <div class="related-post-icon">
+                  <i class="fas fa-<%= rel.category === 'Interview' ? 'handshake' : rel.category === 'Salary' ? 'rupee-sign' : rel.category === 'Career' ? 'briefcase' : 'newspaper' %>"></i>
                 </div>
-            </div>
-        </div>
-    </div>
-</div>
+                <div class="related-post-content">
+                  <span class="related-post-category"><%= rel.category || 'General' %></span>
+                  <h4><%= rel.title %></h4>
+                  <span class="related-post-date">
+                    <i class="fas fa-calendar-alt"></i>
+                    <%= rel.createdAt ? new Date(rel.createdAt).toLocaleDateString('en-IN', { month: 'short', day: 'numeric' }) : 'Recent' %>
+                  </span>
+                </div>
+              </a>
+            <% }); %>
+          </div>
+        </section>
+      <% } %>
+
+    </article>
+  </div>
+</main>
 
 <%- include('partials/footer') %>
 
+<!-- ========================================
+     JAVASCRIPT
+     ======================================== -->
+<script>
+  (function() {
+    'use strict';
+
+    // === Reading Time ===
+    const content = document.querySelector('.blog-post-content');
+    if (content) {
+      const text = content.textContent || '';
+      const words = text.trim().split(/\s+/).length;
+      const readingTime = Math.ceil(words / 200) || 1;
+      document.getElementById('readingTime').textContent = readingTime + ' min read';
+    }
+
+    // === Copy Link ===
+    window.copyLink = function() {
+      const url = window.location.href;
+      navigator.clipboard.writeText(url).then(function() {
+        showNotification('Link copied to clipboard!', 'success');
+      }).catch(function() {
+        // Fallback
+        const input = document.createElement('input');
+        input.value = url;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+        showNotification('Link copied to clipboard!', 'success');
+      });
+    };
+
+    // === Notification ===
+    function showNotification(message, type) {
+      const notification = document.createElement('div');
+      notification.className = 'notification notification-' + type;
+      notification.innerHTML = '<i class="fas fa-' + (type === 'success' ? 'check-circle' : 'info-circle') + '"></i> ' + message;
+      document.body.appendChild(notification);
+      setTimeout(function() { notification.classList.add('notification-show'); }, 10);
+      setTimeout(function() {
+        notification.classList.remove('notification-show');
+        setTimeout(function() { notification.remove(); }, 300);
+      }, 3000);
+    }
+
+    // === Track share clicks ===
+    document.querySelectorAll('.share-btn').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        const platform = this.classList.contains('twitter') ? 'twitter' :
+                         this.classList.contains('linkedin') ? 'linkedin' :
+                         this.classList.contains('facebook') ? 'facebook' :
+                         this.classList.contains('whatsapp') ? 'whatsapp' :
+                         this.classList.contains('copy') ? 'copy' : 'other';
+        try {
+          fetch('/api/track-share', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug: '<%= post.slug %>', platform: platform })
+          }).catch(function() {});
+        } catch (e) {}
+      });
+    });
+
+  })();
+</script>
+
+<!-- ========================================
+     STYLES – Professional & Clean
+     ======================================== -->
 <style>
-    /* ... (keep your existing styles) ... */
+  /* ===== Blog Post Container ===== */
+  .blog-post-article {
+    max-width: 800px;
+    margin: 0 auto;
+    padding: 20px 0 40px;
+  }
+
+  /* ===== Back Button ===== */
+  .blog-back {
+    margin-bottom: 24px;
+  }
+  .btn-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: #0066cc;
+    font-weight: 600;
+    text-decoration: none;
+    transition: gap 0.3s ease;
+  }
+  .btn-back:hover {
+    gap: 14px;
+    color: #0052a3;
+  }
+
+  /* ===== Header ===== */
+  .blog-post-header {
+    margin-bottom: 30px;
+  }
+  .blog-category-tag {
+    display: inline-block;
+    background: #dbeafe;
+    color: #1e40af;
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+  }
+  .blog-post-title {
+    font-size: 36px;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.25;
+    margin: 0 0 16px;
+    letter-spacing: -0.5px;
+  }
+  .blog-post-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 20px 28px;
+    padding: 16px 0;
+    border-top: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    color: #64748b;
+    font-size: 14px;
+  }
+  .meta-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .meta-item i {
+    font-size: 16px;
+    color: #94a3b8;
+    width: 18px;
+    text-align: center;
+  }
+
+  /* ===== Featured Image ===== */
+  .blog-post-featured-image {
+    margin: 24px 0 32px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f1f5f9;
+  }
+  .blog-post-featured-image img {
+    width: 100%;
+    height: auto;
+    max-height: 500px;
+    object-fit: cover;
+    display: block;
+  }
+
+  /* ===== Content ===== */
+  .blog-post-content {
+    font-size: 17px;
+    line-height: 1.9;
+    color: #1e293b;
+  }
+  .blog-post-content h1,
+  .blog-post-content h2,
+  .blog-post-content h3,
+  .blog-post-content h4 {
+    color: #0f172a;
+    margin-top: 32px;
+    margin-bottom: 12px;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  .blog-post-content h1 { font-size: 30px; }
+  .blog-post-content h2 { font-size: 26px; }
+  .blog-post-content h3 { font-size: 22px; }
+  .blog-post-content h4 { font-size: 18px; }
+  .blog-post-content p {
+    margin: 0 0 16px;
+  }
+  .blog-post-content ul,
+  .blog-post-content ol {
+    margin: 0 0 16px;
+    padding-left: 24px;
+  }
+  .blog-post-content li {
+    margin: 8px 0;
+  }
+  .blog-post-content blockquote {
+    background: #f8fafc;
+    border-left: 4px solid #0066cc;
+    padding: 16px 24px;
+    margin: 20px 0;
+    border-radius: 0 8px 8px 0;
+    font-style: italic;
+    color: #334155;
+  }
+  .blog-post-content blockquote p:last-child { margin-bottom: 0; }
+  .blog-post-content a {
+    color: #0066cc;
+    text-decoration: none;
+    font-weight: 600;
+    border-bottom: 1px solid transparent;
+    transition: border-color 0.2s ease;
+  }
+  .blog-post-content a:hover {
+    border-bottom-color: #0066cc;
+  }
+  .blog-post-content img {
+    max-width: 100%;
+    height: auto;
+    border-radius: 8px;
+    margin: 20px 0;
+  }
+  .blog-post-content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 20px 0;
+    font-size: 15px;
+  }
+  .blog-post-content table th,
+  .blog-post-content table td {
+    padding: 12px 16px;
+    border: 1px solid #e2e8f0;
+    text-align: left;
+  }
+  .blog-post-content table th {
+    background: #f8fafc;
+    font-weight: 700;
+  }
+  .blog-post-content table tr:nth-child(even) {
+    background: #fafafa;
+  }
+  .blog-post-content hr {
+    border: none;
+    border-top: 2px solid #e2e8f0;
+    margin: 32px 0;
+  }
+
+  /* ===== Tags ===== */
+  .blog-post-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 16px 0;
+    border-top: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    margin: 30px 0;
+  }
+  .tags-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-right: 4px;
+  }
+  .tag-link {
+    display: inline-block;
+    background: #f1f5f9;
+    color: #475569;
+    padding: 4px 14px;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: all 0.2s ease;
+  }
+  .tag-link:hover {
+    background: #dbeafe;
+    color: #1e40af;
+  }
+
+  /* ===== Share Section ===== */
+  .blog-post-share {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 16px 0;
+    border-bottom: 1px solid #e2e8f0;
+    margin-bottom: 24px;
+  }
+  .share-label {
+    font-size: 14px;
+    font-weight: 600;
+    color: #0f172a;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .share-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .share-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    cursor: pointer;
+    text-decoration: none;
+    font-size: 18px;
+    background: #f1f5f9;
+    color: #475569;
+    transition: all 0.3s ease;
+  }
+  .share-btn:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+  }
+  .share-btn.twitter:hover { background: #1DA1F2; color: white; }
+  .share-btn.linkedin:hover { background: #0A66C2; color: white; }
+  .share-btn.facebook:hover { background: #1877F2; color: white; }
+  .share-btn.whatsapp:hover { background: #25D366; color: white; }
+  .share-btn.copy:hover { background: #0066cc; color: white; }
+
+  /* ===== Author Bio ===== */
+  .blog-author-bio {
+    display: flex;
+    gap: 20px;
+    padding: 24px;
+    background: #f8fafc;
+    border-radius: 12px;
+    align-items: center;
+    margin: 24px 0;
+  }
+  .author-avatar {
+    color: #94a3b8;
+    flex-shrink: 0;
+  }
+  .author-info h4 {
+    font-size: 17px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 4px;
+  }
+  .author-info p {
+    font-size: 14px;
+    color: #64748b;
+    margin: 0;
+    line-height: 1.7;
+  }
+
+  /* ===== Related Posts ===== */
+  .related-posts {
+    margin-top: 40px;
+    padding-top: 30px;
+    border-top: 1px solid #e2e8f0;
+  }
+  .related-posts h3 {
+    font-size: 20px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .related-posts h3 i {
+    color: #0066cc;
+  }
+  .related-posts-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 20px;
+  }
+  .related-post-card {
+    display: flex;
+    gap: 14px;
+    padding: 16px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    text-decoration: none;
+    transition: all 0.3s ease;
+  }
+  .related-post-card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 8px 25px rgba(0,0,0,0.06);
+    border-color: #0066cc;
+  }
+  .related-post-icon {
+    flex-shrink: 0;
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    background: #dbeafe;
+    color: #0066cc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+  }
+  .related-post-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .related-post-category {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #0066cc;
+    background: #eff6ff;
+    padding: 2px 10px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+  }
+  .related-post-content h4 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f172a;
+    margin: 0 0 4px;
+    line-height: 1.4;
+  }
+  .related-post-date {
+    font-size: 12px;
+    color: #94a3b8;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .related-post-date i {
+    font-size: 11px;
+  }
+
+  /* ===== Notification ===== */
+  .notification {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%) translateY(100px);
+    padding: 14px 28px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    z-index: 9999;
+    opacity: 0;
+    transition: all 0.3s ease;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    max-width: 90%;
+  }
+  .notification-show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+  .notification-success {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+  }
+  .notification-info {
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+  }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 768px) {
+    .blog-post-title { font-size: 28px; }
+    .blog-post-content { font-size: 16px; }
+    .blog-post-content h1 { font-size: 26px; }
+    .blog-post-content h2 { font-size: 22px; }
+    .blog-post-content h3 { font-size: 19px; }
+    .blog-post-content h4 { font-size: 16px; }
+    .blog-author-bio {
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .blog-post-meta {
+      gap: 12px 20px;
+      font-size: 13px;
+    }
+    .related-posts-grid {
+      grid-template-columns: 1fr;
+    }
+    .blog-post-share {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  @media (max-width: 480px) {
+    .blog-post-title { font-size: 24px; }
+    .blog-post-content { font-size: 15px; }
+    .blog-post-content h1 { font-size: 22px; }
+    .blog-post-content h2 { font-size: 19px; }
+    .blog-post-content h3 { font-size: 17px; }
+    .share-btn {
+      width: 38px;
+      height: 38px;
+      font-size: 16px;
+    }
+    .blog-post-meta {
+      flex-direction: column;
+      gap: 6px;
+    }
+  }
 </style>

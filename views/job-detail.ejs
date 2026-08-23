@@ -13,7 +13,7 @@
 
 <main>
   <div class="container">
-    <!-- ===== BREADCRUMB ===== -->
+    <!-- Breadcrumb -->
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="/"><i class="fas fa-home"></i> Home</a>
       <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
@@ -24,10 +24,10 @@
       <span class="breadcrumb-current"><%= job.jobRole %></span>
     </nav>
 
-    <!-- ===== JOB DETAIL WRAPPER ===== -->
+    <!-- Job Detail Wrapper -->
     <div class="job-detail-wrapper">
       
-      <!-- ===== HEADER ===== -->
+      <!-- Header -->
       <div class="job-detail-header">
         <div class="job-header-left">
           <h1><%= job.jobRole %></h1>
@@ -51,7 +51,7 @@
         </div>
       </div>
 
-      <!-- ===== QUICK INFO CARDS ===== -->
+      <!-- Quick Info Cards -->
       <div class="job-quick-info">
         <div class="info-card">
           <i class="fas fa-map-marker-alt info-icon"></i>
@@ -75,13 +75,11 @@
         </div>
       </div>
 
-      <!-- ===== MAIN CONTENT + SIDEBAR ===== -->
+      <!-- Main Content + Sidebar -->
       <div class="job-detail-grid">
         
-        <!-- ===== LEFT COLUMN ===== -->
+        <!-- Left Column -->
         <div class="job-detail-main">
-          
-          <!-- Job Description -->
           <section class="detail-section">
             <h2><i class="fas fa-align-left"></i> Job Description</h2>
             <div class="detail-content">
@@ -89,7 +87,6 @@
             </div>
           </section>
 
-          <!-- Requirements -->
           <section class="detail-section">
             <h2><i class="fas fa-list-check"></i> Requirements</h2>
             <div class="requirements-grid">
@@ -104,7 +101,7 @@
             </div>
           </section>
 
-          <!-- ===== HR CONTACT SECTION ===== -->
+          <!-- HR Contact Section -->
           <section class="detail-section hr-section" id="hr-contact">
             <h3><i class="fas fa-phone-alt"></i> Contact HR Directly</h3>
             <p class="hr-note">
@@ -113,12 +110,9 @@
             </p>
             
             <div class="hr-contact-grid">
-              <!-- Phone -->
               <% if (job.hrNumber) { %>
               <div class="hr-contact-item">
-                <div class="hr-contact-icon">
-                  <i class="fas fa-phone"></i>
-                </div>
+                <div class="hr-contact-icon"><i class="fas fa-phone"></i></div>
                 <div class="hr-contact-info">
                   <p class="hr-contact-label">Phone</p>
                   <button class="hr-contact-btn btn-phone" onclick="callHR('<%= job.hrNumber %>')">
@@ -128,15 +122,12 @@
               </div>
               <% } %>
 
-              <!-- WhatsApp -->
               <% if (job.hrWhatsapp) { 
                 const whatsappMsg = `Hi, I found your number on VerifiedBPO and I'm interested in the ${job.jobRole} position at ${job.companyName}. Here is my resume.`;
                 const whatsappUrl = `https://wa.me/${job.hrWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
               %>
               <div class="hr-contact-item">
-                <div class="hr-contact-icon">
-                  <i class="fab fa-whatsapp"></i>
-                </div>
+                <div class="hr-contact-icon"><i class="fab fa-whatsapp"></i></div>
                 <div class="hr-contact-info">
                   <p class="hr-contact-label">WhatsApp</p>
                   <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="hr-contact-btn btn-whatsapp">
@@ -146,15 +137,12 @@
               </div>
               <% } %>
 
-              <!-- Email -->
               <% if (job.hrEmail) { 
                 const emailSubject = `Application for ${job.jobRole} position at ${job.companyName}`;
                 const emailBody = `Hi, I found your contact on VerifiedBPO and I'm interested in the ${job.jobRole} position at ${job.companyName}. Please find my resume attached.`;
               %>
               <div class="hr-contact-item">
-                <div class="hr-contact-icon">
-                  <i class="fas fa-envelope"></i>
-                </div>
+                <div class="hr-contact-icon"><i class="fas fa-envelope"></i></div>
                 <div class="hr-contact-info">
                   <p class="hr-contact-label">Email</p>
                   <button class="hr-contact-btn btn-email" onclick="emailHR('<%= job.hrEmail %>', '<%= encodeURIComponent(emailSubject) %>', '<%= encodeURIComponent(emailBody) %>')">
@@ -164,7 +152,6 @@
               </div>
               <% } %>
 
-              <!-- Apply Link -->
               <% if (!job.hrNumber && !job.hrWhatsapp && !job.hrEmail && job.applyLink) { %>
               <div class="hr-contact-item" style="grid-column: 1 / -1; text-align: center;">
                 <div class="hr-contact-info">
@@ -179,10 +166,8 @@
           </section>
         </div>
 
-        <!-- ===== RIGHT COLUMN: SIDEBAR ===== -->
+        <!-- Right Column: Sidebar -->
         <aside class="job-detail-sidebar">
-          
-          <!-- Trust Card -->
           <div class="sidebar-card trust-card">
             <h4><i class="fas fa-shield-alt"></i> Why VerifiedBPO?</h4>
             <ul>
@@ -194,7 +179,6 @@
             </ul>
           </div>
 
-          <!-- Similar Jobs -->
           <div class="sidebar-card">
             <h4><i class="fas fa-briefcase"></i> Similar Jobs</h4>
             <div class="similar-jobs-list">
@@ -214,7 +198,6 @@
             </a>
           </div>
 
-          <!-- Quick Apply Tips -->
           <div class="sidebar-card tips-card">
             <h4><i class="fas fa-lightbulb"></i> Quick Apply Tips</h4>
             <ul>
@@ -227,7 +210,7 @@
         </aside>
       </div>
 
-      <!-- ===== BROWSE MORE ===== -->
+      <!-- Browse More -->
       <div class="browse-more">
         <a href="/jobs" class="btn btn-primary btn-large">
           <i class="fas fa-search"></i> Browse More Jobs <i class="fas fa-arrow-right"></i>
@@ -239,27 +222,16 @@
 
 <%- include('partials/footer') %>
 
-<!-- ========================================
-     JAVASCRIPT
-     ======================================== -->
 <script>
   (function() {
     'use strict';
 
-    // Share job
     window.shareJob = function() {
       const title = '<%= job.jobRole %> at <%= job.companyName %>';
       const text = 'Check out this BPO job: <%= job.jobRole %> at <%= job.companyName %>';
       const url = window.location.href;
-
       if (navigator.share) {
-        navigator.share({
-          title: title,
-          text: text,
-          url: url
-        }).catch(function(err) {
-          console.log('Share cancelled:', err);
-        });
+        navigator.share({ title, text, url }).catch(function(err) { console.log('Share cancelled:', err); });
       } else {
         navigator.clipboard.writeText(url).then(function() {
           showNotification('Job link copied to clipboard!', 'success');
@@ -269,11 +241,9 @@
       }
     };
 
-    // Save job (localStorage)
     window.saveJob = function() {
       const jobId = '<%= job.id %>';
       const savedJobs = JSON.parse(localStorage.getItem('savedJobs') || '[]');
-      
       if (savedJobs.includes(jobId)) {
         const index = savedJobs.indexOf(jobId);
         savedJobs.splice(index, 1);
@@ -286,38 +256,28 @@
       }
     };
 
-    // Call HR
     window.callHR = function(phoneNumber) {
       if (confirm('Call HR at ' + phoneNumber + '?')) {
         window.location.href = 'tel:' + phoneNumber;
       }
     };
 
-    // Email HR
     window.emailHR = function(email, subject, body) {
       window.location.href = 'mailto:' + email + '?subject=' + subject + '&body=' + body;
     };
 
-    // Notification system
     function showNotification(message, type) {
       const notification = document.createElement('div');
       notification.className = 'notification notification-' + type;
       notification.innerHTML = '<i class="fas fa-' + (type === 'success' ? 'check-circle' : 'info-circle') + '"></i> ' + message;
       document.body.appendChild(notification);
-      
-      setTimeout(function() {
-        notification.classList.add('notification-show');
-      }, 10);
-      
+      setTimeout(function() { notification.classList.add('notification-show'); }, 10);
       setTimeout(function() {
         notification.classList.remove('notification-show');
-        setTimeout(function() {
-          notification.remove();
-        }, 300);
+        setTimeout(function() { notification.remove(); }, 300);
       }, 3000);
     }
 
-    // Check if job is saved
     function checkSaved() {
       const jobId = '<%= job.id %>';
       const savedJobs = JSON.parse(localStorage.getItem('savedJobs') || '[]');
@@ -332,642 +292,106 @@
         }
       }
     }
-
-    // Initialize
     checkSaved();
-
   })();
 </script>
 
-<!-- ========================================
-     STYLES
-     ======================================== -->
 <style>
-  /* ========================================
-     BREADCRUMB
-     ======================================== */
-
-  .breadcrumb {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 14px;
-    color: #64748b;
-    padding: 16px 0;
-    flex-wrap: wrap;
-  }
-
-  .breadcrumb a {
-    color: #0066cc;
-    text-decoration: none;
-    transition: color 0.2s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  .breadcrumb a:hover {
-    color: #0052a3;
-    text-decoration: underline;
-  }
-
-  .breadcrumb-separator {
-    color: #94a3b8;
-    font-size: 10px;
-  }
-
-  .breadcrumb-current {
-    color: #0f172a;
-    font-weight: 600;
-  }
-
-  /* ========================================
-     JOB DETAIL
-     ======================================== */
-
-  .job-detail-wrapper {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 10px 0 30px;
-  }
-
-  /* Header */
-  .job-detail-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-    gap: 16px;
-  }
-
-  .job-header-left h1 {
-    font-size: 32px;
-    font-weight: 800;
-    color: #0f172a;
-    margin: 0 0 6px;
-    letter-spacing: -0.5px;
-  }
-
-  .company-name {
-    font-size: 16px;
-    color: #0066cc;
-    font-weight: 500;
-    margin: 0 0 12px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .company-name i {
-    font-size: 14px;
-  }
-
-  .job-badges {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  .badge {
-    padding: 6px 14px;
-    border-radius: 20px;
-    font-size: 12px;
-    font-weight: 600;
-    text-transform: capitalize;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-  }
-
+  .breadcrumb { display: flex; align-items: center; gap: 8px; font-size: 14px; color: #64748b; padding: 16px 0; flex-wrap: wrap; }
+  .breadcrumb a { color: #0066cc; text-decoration: none; }
+  .breadcrumb a:hover { text-decoration: underline; }
+  .breadcrumb-separator { color: #94a3b8; font-size: 10px; }
+  .breadcrumb-current { color: #0f172a; font-weight: 600; }
+  .job-detail-wrapper { max-width: 1200px; margin: 0 auto; padding: 10px 0 30px; }
+  .job-detail-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; flex-wrap: wrap; gap: 16px; }
+  .job-header-left h1 { font-size: 32px; font-weight: 800; color: #0f172a; margin: 0 0 6px; letter-spacing: -0.5px; }
+  .company-name { font-size: 16px; color: #0066cc; font-weight: 500; margin: 0 0 12px; display: flex; align-items: center; gap: 6px; }
+  .badge { padding: 6px 14px; border-radius: 20px; font-size: 12px; font-weight: 600; text-transform: capitalize; display: inline-flex; align-items: center; gap: 6px; }
   .badge-voice { background: #dbeafe; color: #1e40af; }
   .badge-shift { background: #ede9fe; color: #5b21b6; }
   .badge-mode { background: #d1fae5; color: #065f46; }
   .badge-intl { background: #fef3c7; color: #92400e; }
-
-  .job-actions-top {
-    display: flex;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-
-  .btn-share,
-  .btn-save {
-    padding: 8px 16px;
-    font-size: 13px;
-  }
-
-  .btn-save.saved {
-    background: #0066cc;
-    color: white;
-    border-color: #0066cc;
-  }
-
-  /* Quick Info */
-  .job-quick-info {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-    gap: 16px;
-    background: #f8fafc;
-    padding: 20px;
-    border-radius: 12px;
-    margin-bottom: 30px;
-    border: 1px solid #e2e8f0;
-  }
-
-  .info-card {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-  }
-
-  .info-icon {
-    font-size: 20px;
-    color: #0066cc;
-    margin-bottom: 4px;
-  }
-
-  .info-label {
-    font-size: 11px;
-    font-weight: 600;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-  }
-
-  .info-value {
-    font-size: 16px;
-    font-weight: 600;
-    color: #0f172a;
-    margin-top: 2px;
-  }
-
-  /* Grid */
-  .job-detail-grid {
-    display: grid;
-    grid-template-columns: 2fr 1fr;
-    gap: 32px;
-    margin-bottom: 40px;
-  }
-
-  /* Main Content */
-  .detail-section {
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 24px;
-    margin-bottom: 20px;
-  }
-
-  .detail-section h2,
-  .detail-section h3 {
-    font-size: 18px;
-    font-weight: 700;
-    color: #0f172a;
-    margin: 0 0 16px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .detail-section h2 i,
-  .detail-section h3 i {
-    color: #0066cc;
-    font-size: 18px;
-  }
-
-  .detail-content {
-    font-size: 15px;
-    line-height: 1.8;
-    color: #334155;
-  }
-
-  .detail-content p {
-    margin: 0 0 12px;
-  }
-
-  .detail-content p:last-child {
-    margin-bottom: 0;
-  }
-
-  /* Requirements */
-  .requirements-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px;
-  }
-
-  .requirement-item {
-    background: #f8fafc;
-    padding: 12px 16px;
-    border-radius: 8px;
-  }
-
-  .req-label {
-    display: block;
-    font-size: 12px;
-    font-weight: 600;
-    color: #64748b;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 4px;
-  }
-
-  .req-label i {
-    margin-right: 4px;
-  }
-
-  .req-value {
-    font-size: 14px;
-    font-weight: 500;
-    color: #0f172a;
-  }
-
-  /* HR Section */
-  .hr-section {
-    background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
-    border: 2px solid #f97316;
-    border-radius: 12px;
-    padding: 24px;
-  }
-
-  .hr-note {
-    font-size: 13px;
-    color: #64748b;
-    margin: 0 0 16px;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-  }
-
-  .hr-contact-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 12px;
-  }
-
-  .hr-contact-item {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    background: white;
-    padding: 12px 16px;
-    border-radius: 8px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-    transition: all 0.3s ease;
-  }
-
-  .hr-contact-item:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-  }
-
-  .hr-contact-icon {
-    font-size: 24px;
-    min-width: 40px;
-    text-align: center;
-    color: #0066cc;
-  }
-
-  .hr-contact-info {
-    flex: 1;
-  }
-
-  .hr-contact-label {
-    font-size: 11px;
-    text-transform: uppercase;
-    color: #64748b;
-    font-weight: 600;
-    letter-spacing: 0.5px;
-    margin: 0 0 4px;
-  }
-
-  .hr-contact-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 6px 16px;
-    border: none;
-    border-radius: 6px;
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    text-decoration: none;
-    width: 100%;
-    justify-content: center;
-  }
-
-  .hr-contact-btn:hover {
-    opacity: 0.85;
-    transform: scale(1.02);
-  }
-
-  .btn-phone {
-    background: #dbeafe;
-    color: #1e40af;
-  }
-
-  .btn-phone:hover {
-    background: #bfdbfe;
-  }
-
-  .btn-whatsapp {
-    background: #25d366;
-    color: white;
-  }
-
-  .btn-whatsapp:hover {
-    background: #1da851;
-  }
-
-  .btn-email {
-    background: #dcfce7;
-    color: #166534;
-  }
-
-  .btn-email:hover {
-    background: #bbf7d0;
-  }
-
-  .btn-apply {
-    background: #0f172a;
-    color: white;
-    padding: 8px 24px;
-  }
-
-  .btn-apply:hover {
-    background: #1e293b;
-  }
-
-  /* Sidebar */
-  .job-detail-sidebar {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .sidebar-card {
-    background: white;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
-    padding: 20px;
-  }
-
-  .sidebar-card h4 {
-    font-size: 15px;
-    font-weight: 700;
-    color: #0f172a;
-    margin: 0 0 14px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .sidebar-card h4 i {
-    color: #0066cc;
-  }
-
-  .sidebar-card ul {
-    list-style: none;
-    padding: 0;
-    margin: 0;
-  }
-
-  .sidebar-card ul li {
-    padding: 6px 0;
-    font-size: 14px;
-    color: #334155;
-    border-bottom: 1px solid #f1f5f9;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .sidebar-card ul li:last-child {
-    border-bottom: none;
-  }
-
-  .sidebar-card ul li i {
-    color: #0066cc;
-    font-size: 14px;
-    width: 20px;
-    text-align: center;
-  }
-
-  .trust-card {
-    background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
-    border-color: #93c5fd;
-  }
-
-  .trust-card ul li {
-    border-bottom-color: #dbeafe;
-  }
-
-  .trust-card ul li i {
-    color: #10b981;
-  }
-
-  .tips-card {
-    background: #fefce8;
-    border-color: #fde68a;
-  }
-
-  .tips-card ul li i {
-    color: #f59e0b;
-  }
-
-  .tips-card ul li {
-    border-bottom-color: #fef3c7;
-  }
-
-  /* Similar Jobs */
-  .similar-jobs-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin-bottom: 12px;
-  }
-
-  .similar-job-item {
-    display: flex;
-    flex-direction: column;
-    padding: 10px 12px;
-    background: #f8fafc;
-    border-radius: 6px;
-    text-decoration: none;
-    transition: all 0.2s ease;
-    border-left: 3px solid transparent;
-  }
-
-  .similar-job-item:hover {
-    background: #eff6ff;
-    border-left-color: #0066cc;
-  }
-
-  .similar-job-title {
-    font-size: 14px;
-    font-weight: 600;
-    color: #0f172a;
-  }
-
-  .similar-job-company {
-    font-size: 12px;
-    color: #64748b;
-  }
-
-  .btn-block {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .text-muted {
-    color: #94a3b8;
-    font-size: 14px;
-  }
-
-  /* Browse More */
-  .browse-more {
-    text-align: center;
-    margin: 20px 0 10px;
-    padding: 24px 0;
-    border-top: 1px solid #e2e8f0;
-  }
-
-  .btn-large {
-    padding: 14px 48px;
-    font-size: 17px;
-    border-radius: 8px;
-  }
-
-  .btn-large i {
-    font-size: 16px;
-  }
-
-  /* ========================================
-     NOTIFICATION
-     ======================================== */
-
-  .notification {
-    position: fixed;
-    bottom: 30px;
-    left: 50%;
-    transform: translateX(-50%) translateY(100px);
-    padding: 14px 28px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
-    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
-    z-index: 9999;
-    opacity: 0;
-    transition: all 0.3s ease;
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    max-width: 90%;
-  }
-
-  .notification-show {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-
-  .notification-success {
-    background: #dcfce7;
-    color: #166534;
-    border: 1px solid #bbf7d0;
-  }
-
-  .notification-info {
-    background: #dbeafe;
-    color: #1e40af;
-    border: 1px solid #bfdbfe;
-  }
-
-  .notification i {
-    font-size: 18px;
-  }
-
-  /* ========================================
-     RESPONSIVE
-     ======================================== */
-
-  @media (max-width: 992px) {
-    .job-detail-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
+  .job-actions-top { display: flex; gap: 10px; flex-shrink: 0; }
+  .btn-share, .btn-save { padding: 8px 16px; font-size: 13px; }
+  .btn-save.saved { background: #0066cc; color: white; border-color: #0066cc; }
+  .job-quick-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; background: #f8fafc; padding: 20px; border-radius: 12px; margin-bottom: 30px; border: 1px solid #e2e8f0; }
+  .info-card { display: flex; flex-direction: column; align-items: center; text-align: center; }
+  .info-icon { font-size: 20px; color: #0066cc; margin-bottom: 4px; }
+  .info-label { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
+  .info-value { font-size: 16px; font-weight: 600; color: #0f172a; margin-top: 2px; }
+  .job-detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 32px; margin-bottom: 40px; }
+  .detail-section { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin-bottom: 20px; }
+  .detail-section h2, .detail-section h3 { font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 16px; display: flex; align-items: center; gap: 8px; }
+  .detail-section h2 i, .detail-section h3 i { color: #0066cc; font-size: 18px; }
+  .detail-content { font-size: 15px; line-height: 1.8; color: #334155; }
+  .requirements-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .requirement-item { background: #f8fafc; padding: 12px 16px; border-radius: 8px; }
+  .req-label { display: block; font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .req-label i { margin-right: 4px; }
+  .req-value { font-size: 14px; font-weight: 500; color: #0f172a; }
+  .hr-section { background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border: 2px solid #f97316; border-radius: 12px; padding: 24px; }
+  .hr-note { font-size: 13px; color: #64748b; margin: 0 0 16px; display: flex; align-items: center; gap: 6px; }
+  .hr-contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .hr-contact-item { display: flex; align-items: center; gap: 12px; background: white; padding: 12px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); transition: all 0.3s ease; }
+  .hr-contact-item:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .hr-contact-icon { font-size: 24px; min-width: 40px; text-align: center; color: #0066cc; }
+  .hr-contact-info { flex: 1; }
+  .hr-contact-label { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 600; letter-spacing: 0.5px; margin: 0 0 4px; }
+  .hr-contact-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; text-decoration: none; width: 100%; justify-content: center; }
+  .hr-contact-btn:hover { opacity: 0.85; transform: scale(1.02); }
+  .btn-phone { background: #dbeafe; color: #1e40af; }
+  .btn-phone:hover { background: #bfdbfe; }
+  .btn-whatsapp { background: #25d366; color: white; }
+  .btn-whatsapp:hover { background: #1da851; }
+  .btn-email { background: #dcfce7; color: #166534; }
+  .btn-email:hover { background: #bbf7d0; }
+  .btn-apply { background: #0f172a; color: white; padding: 8px 24px; }
+  .btn-apply:hover { background: #1e293b; }
+  .job-detail-sidebar { display: flex; flex-direction: column; gap: 20px; }
+  .sidebar-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
+  .sidebar-card h4 { font-size: 15px; font-weight: 700; color: #0f172a; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
+  .sidebar-card h4 i { color: #0066cc; }
+  .sidebar-card ul { list-style: none; padding: 0; margin: 0; }
+  .sidebar-card ul li { padding: 6px 0; font-size: 14px; color: #334155; border-bottom: 1px solid #f1f5f9; display: flex; align-items: center; gap: 8px; }
+  .sidebar-card ul li:last-child { border-bottom: none; }
+  .sidebar-card ul li i { color: #0066cc; font-size: 14px; width: 20px; text-align: center; }
+  .trust-card { background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border-color: #93c5fd; }
+  .trust-card ul li { border-bottom-color: #dbeafe; }
+  .trust-card ul li i { color: #10b981; }
+  .tips-card { background: #fefce8; border-color: #fde68a; }
+  .tips-card ul li i { color: #f59e0b; }
+  .similar-jobs-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+  .similar-job-item { display: flex; flex-direction: column; padding: 10px 12px; background: #f8fafc; border-radius: 6px; text-decoration: none; transition: all 0.2s ease; border-left: 3px solid transparent; }
+  .similar-job-item:hover { background: #eff6ff; border-left-color: #0066cc; }
+  .similar-job-title { font-size: 14px; font-weight: 600; color: #0f172a; }
+  .similar-job-company { font-size: 12px; color: #64748b; }
+  .btn-block { width: 100%; justify-content: center; }
+  .text-muted { color: #94a3b8; font-size: 14px; }
+  .browse-more { text-align: center; margin: 20px 0 10px; padding: 24px 0; border-top: 1px solid #e2e8f0; }
+  .btn-large { padding: 14px 48px; font-size: 17px; border-radius: 8px; }
+  .notification { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%) translateY(100px); padding: 14px 28px; border-radius: 8px; font-size: 14px; font-weight: 500; box-shadow: 0 8px 30px rgba(0,0,0,0.15); z-index: 9999; opacity: 0; transition: all 0.3s ease; display: flex; align-items: center; gap: 10px; max-width: 90%; }
+  .notification-show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .notification-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
+  .notification-info { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
+  .notification i { font-size: 18px; }
+  @media (max-width: 992px) { .job-detail-grid { grid-template-columns: 1fr; } }
   @media (max-width: 768px) {
-    .job-detail-header {
-      flex-direction: column;
-      align-items: stretch;
-    }
-
-    .job-header-left h1 {
-      font-size: 26px;
-    }
-
-    .job-actions-top {
-      justify-content: flex-start;
-    }
-
-    .job-quick-info {
-      grid-template-columns: 1fr 1fr;
-      padding: 16px;
-    }
-
-    .requirements-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .hr-contact-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .browse-more .btn-large {
-      width: 100%;
-    }
-
-    .breadcrumb {
-      font-size: 13px;
-      gap: 4px;
-    }
-
-    .detail-section {
-      padding: 16px;
-    }
+    .job-detail-header { flex-direction: column; align-items: stretch; }
+    .job-header-left h1 { font-size: 26px; }
+    .job-actions-top { justify-content: flex-start; }
+    .job-quick-info { grid-template-columns: 1fr 1fr; padding: 16px; }
+    .requirements-grid { grid-template-columns: 1fr; }
+    .hr-contact-grid { grid-template-columns: 1fr; }
+    .browse-more .btn-large { width: 100%; }
+    .breadcrumb { font-size: 13px; }
+    .detail-section { padding: 16px; }
   }
-
   @media (max-width: 480px) {
-    .job-header-left h1 {
-      font-size: 22px;
-    }
-
-    .job-quick-info {
-      grid-template-columns: 1fr;
-      gap: 12px;
-    }
-
-    .info-card {
-      flex-direction: row;
-      gap: 12px;
-      align-items: center;
-    }
-
-    .hr-contact-item {
-      flex-direction: column;
-      text-align: center;
-    }
-
-    .hr-contact-btn {
-      width: 100%;
-    }
-
-    .btn-large {
-      padding: 12px 24px;
-      font-size: 15px;
-    }
+    .job-header-left h1 { font-size: 22px; }
+    .job-quick-info { grid-template-columns: 1fr; gap: 12px; }
+    .info-card { flex-direction: row; gap: 12px; align-items: center; }
+    .hr-contact-item { flex-direction: column; text-align: center; }
+    .hr-contact-btn { width: 100%; }
+    .btn-large { padding: 12px 24px; font-size: 15px; }
   }
 </style>
