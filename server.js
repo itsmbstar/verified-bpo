@@ -1372,61 +1372,99 @@ app.post('/admin/walkins/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// ===== SITEMAP =====
+// ===== SITEMAP (CACHED & OPTIMIZED) =====
+// Sitemap cache variables
+let sitemapCache = null;
+let sitemapCacheTime = 0;
+const SITEMAP_CACHE_TTL = 60 * 60 * 1000; // 1 hour
+
 app.get('/sitemap.xml', async (req, res) => {
-  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
-  const jobs = await getAllJobs();
-  const posts = await getBlogPosts();
-  const walkins = await getWalkins();
-  
-  let urls = [
-    { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
-    { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
-    { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
-    { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 },
-    { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: 0.5 },
-    { loc: `${baseUrl}/contact`, changefreq: 'monthly', priority: 0.5 }
-  ];
-  
-  jobs.forEach(job => urls.push({ 
-    loc: `${baseUrl}/job/${job.id}`, 
-    changefreq: 'weekly', 
-    priority: 0.8,
-    lastmod: job.timestamp ? new Date(job.timestamp).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
-  }));
-  
-  posts.forEach(post => urls.push({ 
-    loc: `${baseUrl}/blog/${post.slug}`, 
-    changefreq: 'weekly', 
-    priority: 0.7,
-    lastmod: post.updatedAt ? new Date(post.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
-  }));
-  
-  walkins.forEach(w => urls.push({ 
-    loc: `${baseUrl}/walk-in/${w.slug}`, 
-    changefreq: 'daily', 
-    priority: 0.8,
-    lastmod: new Date().toISOString().split('T')[0]
-  }));
+  try {
+    const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
 
-  // City pages
-  CITIES.forEach(city => {
-    urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
-  });
+    // Check cache
+    const now = Date.now();
+    if (sitemapCache && (now - sitemapCacheTime) < SITEMAP_CACHE_TTL) {
+      res.header('Content-Type', 'application/xml');
+      return res.send(sitemapCache);
+    }
 
-  // Category pages
-  ['voice', 'non-voice', 'semi-voice'].forEach(cat => {
-    urls.push({ loc: `${baseUrl}/jobs/category/${cat}`, changefreq: 'daily', priority: 0.8 });
-  });
+    // Fetch data with timeouts and fallbacks
+    const fetchWithTimeout = (promise, fallback, timeoutMs = 5000) => {
+      return Promise.race([
+        promise,
+        new Promise((resolve) => setTimeout(() => resolve(fallback), timeoutMs))
+      ]).catch(() => fallback);
+    };
 
-  // Company pages (top 20 companies)
-  const companies = await getCompanies();
-  companies.slice(0, 20).forEach(company => {
-    const slug = slugify(company, { lower: true });
-    urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
-  });
+    const [jobs, posts, walkins, companies] = await Promise.all([
+      fetchWithTimeout(getAllJobs(), [], 4000),
+      fetchWithTimeout(getBlogPosts(), [], 3000),
+      fetchWithTimeout(getWalkins(), [], 3000),
+      fetchWithTimeout(getCompanies(), [], 2000)
+    ]);
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    // Static pages
+    let urls = [
+      { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
+      { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
+      { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
+      { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 },
+      { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: 0.5 },
+      { loc: `${baseUrl}/contact`, changefreq: 'monthly', priority: 0.5 }
+    ];
+
+    // Jobs (limit to 500)
+    const jobsLimited = jobs.slice(0, 500);
+    jobsLimited.forEach(job => {
+      urls.push({
+        loc: `${baseUrl}/job/${job.id}`,
+        changefreq: 'weekly',
+        priority: 0.8,
+        lastmod: job.timestamp ? new Date(job.timestamp).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+      });
+    });
+
+    // Blogs (limit to 100)
+    const postsLimited = posts.slice(0, 100);
+    postsLimited.forEach(post => {
+      urls.push({
+        loc: `${baseUrl}/blog/${post.slug}`,
+        changefreq: 'weekly',
+        priority: 0.7,
+        lastmod: post.updatedAt ? new Date(post.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+      });
+    });
+
+    // Walk-ins
+    walkins.forEach(w => {
+      urls.push({
+        loc: `${baseUrl}/walk-in/${w.slug}`,
+        changefreq: 'daily',
+        priority: 0.8,
+        lastmod: new Date().toISOString().split('T')[0]
+      });
+    });
+
+    // City pages
+    CITIES.forEach(city => {
+      urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
+    });
+
+    // Category pages
+    ['voice', 'non-voice', 'semi-voice'].forEach(cat => {
+      urls.push({ loc: `${baseUrl}/jobs/category/${cat}`, changefreq: 'daily', priority: 0.8 });
+    });
+
+    // Company pages (top 20)
+    const companiesLimited = companies.slice(0, 20);
+    companiesLimited.forEach(company => {
+      const slug = slugify(company, { lower: true });
+      urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
+    });
+
+    // Build XML
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url>
     <loc>${u.loc}</loc>
@@ -1435,8 +1473,27 @@ ${urls.map(u => `  <url>
     <priority>${u.priority}</priority>
   </url>`).join('\n')}
 </urlset>`;
-  res.header('Content-Type', 'application/xml');
-  res.send(xml);
+
+    // Cache
+    sitemapCache = xml;
+    sitemapCacheTime = now;
+
+    res.header('Content-Type', 'application/xml');
+    res.send(xml);
+  } catch (error) {
+    console.error('Sitemap error:', error);
+    // Fallback minimal sitemap
+    const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
+    const fallbackXml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${baseUrl}</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>${baseUrl}/jobs</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>${baseUrl}/blog</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>${baseUrl}/walk-in-jobs</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+</urlset>`;
+    res.header('Content-Type', 'application/xml');
+    res.status(200).send(fallbackXml);
+  }
 });
 
 // ===== ROBOTS.TXT =====
