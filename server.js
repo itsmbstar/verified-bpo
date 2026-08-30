@@ -12,6 +12,9 @@ const slugify = require('slugify');
 const connectFlash = require('connect-flash');
 const multer = require('multer');
 
+// NEW: Import indexing service
+const indexingService = require('./src/services/indexingService');
+
 dotenv.config();
 
 // ===== FIREBASE =====
@@ -219,23 +222,19 @@ function getWalkinStatus(dateTimestamp, endDateTimestamp) {
   const startDate = new Date(dateTimestamp);
   const startOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
   
-  // If we have an end date, use it
   if (endDateTimestamp) {
     const endDate = new Date(endDateTimestamp);
     const endOnly = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
-    // If today is between start and end (inclusive)
-    if (today >= startOnly && today <= endOnly) return 'today'; // actively ongoing
+    if (today >= startOnly && today <= endOnly) return 'today';
     if (today < startOnly) return 'upcoming';
     return 'expired';
   }
   
-  // Fallback to old logic (single day)
   if (today.getTime() === startOnly.getTime()) return 'today';
   if (today < startOnly) return 'upcoming';
   return 'expired';
 }
 
-// FIXED: getDaysUntil now uses endDateTimestamp if start is past
 function getDaysUntil(dateTimestamp, endDateTimestamp) {
   if (!dateTimestamp) return 'N/A';
   const now = new Date();
@@ -244,7 +243,6 @@ function getDaysUntil(dateTimestamp, endDateTimestamp) {
   const startOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
   
   let targetDate = startOnly;
-  // If start is already past and we have an end date, count down to end
   if (endDateTimestamp && today > startOnly) {
     const endDate = new Date(endDateTimestamp);
     targetDate = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
@@ -266,46 +264,95 @@ function generateMeta(title, description, keywords = '') {
   };
 }
 
+// CHANGED: Enhanced job schema generation with all required fields
 function generateJobSchema(job) {
+  // Get datePosted from timestamp or createdAt
   let datePosted = new Date().toISOString();
   if (job.timestamp) {
     try {
       const d = new Date(job.timestamp);
       if (!isNaN(d.getTime())) datePosted = d.toISOString();
     } catch (e) {}
+  } else if (job.createdAt) {
+    try {
+      const d = new Date(job.createdAt);
+      if (!isNaN(d.getTime())) datePosted = d.toISOString();
+    } catch (e) {}
   }
 
+  // validThrough: use expiresAt if present, else +21 days from now
+  const now = new Date();
+  let validThrough = new Date(now.getTime() + 21 * 24 * 60 * 60 * 1000);
+  if (job.expiresAt) {
+    try {
+      const d = new Date(job.expiresAt);
+      if (!isNaN(d.getTime())) validThrough = d;
+    } catch (e) {}
+  }
+
+  // Parse location into locality and region
+  const locationParts = (job.workLocation || job.city || 'India').split(',').map(s => s.trim());
+  const addressLocality = locationParts[0] || 'India';
+  const addressRegion = locationParts.length > 1 ? locationParts[1] : '';
+
+  // Build base schema
   const schema = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
-    "title": job.jobRole || job.role,
-    "description": job.description || `${job.jobRole || job.role} position at ${job.companyName}`,
+    "title": job.jobRole || job.role || 'Position Available',
+    "description": (job.description || `${job.jobRole || job.role} position at ${job.companyName}`).replace(/<[^>]*>/g, '').substring(0, 5000),
     "hiringOrganization": {
       "@type": "Organization",
-      "name": job.companyName
+      "name": job.companyName || 'Company Name'
     },
     "jobLocation": {
       "@type": "Place",
       "address": {
         "@type": "PostalAddress",
-        "addressLocality": job.workLocation || job.city,
+        "addressLocality": addressLocality,
+        "addressRegion": addressRegion,
         "addressCountry": "IN"
       }
     },
     "employmentType": job.jobType || "FULL_TIME",
-    "datePosted": datePosted
+    "datePosted": datePosted,
+    "validThrough": validThrough.toISOString()   // NEW: always present
   };
+
+  // Add baseSalary if package is present
   if (job.package) {
-    schema.baseSalary = {
-      "@type": "MonetaryAmount",
-      "currency": "INR",
-      "value": {
-        "@type": "QuantitativeValue",
-        "value": parseInt(job.package) || 0,
-        "unitText": "MONTH"
+    // Try to extract numeric values
+    const rangeMatch = job.package.match(/(\d+\.?\d*)\s*[-–]\s*(\d+\.?\d*)/);
+    if (rangeMatch) {
+      const minLakh = parseFloat(rangeMatch[1]);
+      const maxLakh = parseFloat(rangeMatch[2]);
+      schema.baseSalary = {
+        "@type": "MonetaryAmount",
+        "currency": "INR",
+        "value": {
+          "@type": "QuantitativeValue",
+          "minValue": minLakh * 100000,
+          "maxValue": maxLakh * 100000,
+          "unitText": "YEAR"
+        }
+      };
+    } else {
+      const singleMatch = job.package.match(/(\d+\.?\d*)\s*(Lakh|Lac|L)/i);
+      if (singleMatch) {
+        const val = parseFloat(singleMatch[1]) * 100000;
+        schema.baseSalary = {
+          "@type": "MonetaryAmount",
+          "currency": "INR",
+          "value": {
+            "@type": "QuantitativeValue",
+            "value": val,
+            "unitText": "YEAR"
+          }
+        };
       }
-    };
+    }
   }
+
   return schema;
 }
 
@@ -420,7 +467,6 @@ async function getBlogPosts() {
   }
 }
 
-// FIXED: getWalkins uses endDateTimestamp for status and daysUntil
 async function getWalkins() {
   const cacheKey = 'walkins_all';
   const cached = cache.get(cacheKey);
@@ -641,6 +687,7 @@ app.get('/job/:id', async (req, res) => {
       `${job.jobRole} at ${job.companyName}`,
       `${job.jobRole} job at ${job.companyName} in ${job.workLocation}. ${(job.description || '').substring(0, 160)}`
     );
+    // CHANGED: use enhanced schema generator
     const jobSchema = generateJobSchema(job);
 
     await updateDoc(doc(db, 'jobs', req.params.id), { views: increment(1) });
@@ -715,19 +762,14 @@ app.get('/blog/:slug', async (req, res) => {
     const post = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
     const meta = generateMeta(post.title, post.excerpt || post.title.substring(0, 160));
 
-    // Related posts (same category)
     const allPosts = await getBlogPosts();
     const relatedPosts = allPosts
       .filter(p => p.id !== post.id && p.category === post.category)
       .slice(0, 3);
 
-    // Increment views
     await updateDoc(doc(db, 'blogPosts', post.id), { views: increment(1) });
 
-    // Blog schema
     const blogSchema = generateBlogSchema(post);
-
-    // Reading time
     const readTime = getReadingTime(post.content);
 
     res.render('blog-post', {
@@ -750,7 +792,7 @@ app.get('/blog/:slug', async (req, res) => {
   }
 });
 
-// Walk-in listing (FIXED: uses endDateTimestamp for timeframe filtering)
+// Walk-in listing
 app.get('/walk-in-jobs', async (req, res) => {
   try {
     const allWalkins = await getWalkins();
@@ -772,7 +814,6 @@ app.get('/walk-in-jobs', async (req, res) => {
       filtered = filtered.filter(w => {
         const start = new Date(w.dateTimestamp);
         const end = w.endDateTimestamp ? new Date(w.endDateTimestamp) : start;
-        // Walk-in overlaps with this week (start <= weekLater AND end >= now)
         return start <= weekLater && end >= now;
       });
     } else if (selectedTimeframe === 'month') {
@@ -998,6 +1039,20 @@ app.get('/jobs/company/:companySlug', async (req, res) => {
   }
 });
 
+// ===== RSS FEED (NEW) =====
+app.get('/jobs.rss', async (req, res) => {
+  try {
+    const q = query(collection(db, 'jobs'), orderBy('timestamp', 'desc'), limit(100));
+    const snapshot = await getDocs(q);
+    const jobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    res.header('Content-Type', 'application/rss+xml');
+    res.render('rss', { jobs });
+  } catch (error) {
+    console.error('RSS generation error:', error);
+    res.status(500).send('Error generating RSS feed');
+  }
+});
+
 // ===== ADMIN ROUTES =====
 
 // Admin Login - GET
@@ -1152,7 +1207,7 @@ app.get('/admin/blog/edit/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// Admin Walk-ins (FIXED: uses endDateTimestamp for status)
+// Admin Walk-ins
 app.get('/admin/walkins', requireAdmin, async (req, res) => {
   try {
     const { search } = req.query;
@@ -1208,13 +1263,22 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     data.timestamp = new Date();
     data.clicks = 0;
     data.views = 0;
+    // NEW: set expiresAt to 21 days from now if not provided
+    if (!data.expiresAt) {
+      data.expiresAt = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString();
+    }
     if (data.hrNumber) data.hrNumberEncrypted = encryptData(data.hrNumber);
     if (data.hrWhatsapp) data.hrWhatsappEncrypted = encryptData(data.hrWhatsapp);
     if (data.hrEmail) data.hrEmailEncrypted = encryptData(data.hrEmail);
     delete data.hrNumber; delete data.hrWhatsapp; delete data.hrEmail;
-    await addDoc(collection(db, 'jobs'), data);
+    const docRef = await addDoc(collection(db, 'jobs'), data);
     cache.flushAll();
     req.flash('success', '✅ Job added successfully!');
+
+    // NEW: Notify Google Indexing API
+    const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${docRef.id}`;
+    await indexingService.notifyJobPublished(jobUrl);
+
     res.redirect('/admin/jobs');
   } catch (error) {
     console.error(error);
@@ -1227,6 +1291,10 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
     const data = req.body;
+    // NEW: ensure expiresAt is set
+    if (!data.expiresAt) {
+      data.expiresAt = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString();
+    }
     if (data.hrNumber) data.hrNumberEncrypted = encryptData(data.hrNumber);
     if (data.hrWhatsapp) data.hrWhatsappEncrypted = encryptData(data.hrWhatsapp);
     if (data.hrEmail) data.hrEmailEncrypted = encryptData(data.hrEmail);
@@ -1234,6 +1302,11 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
     await updateDoc(doc(db, 'jobs', id), data);
     cache.flushAll();
     req.flash('success', '✅ Job updated!');
+
+    // NEW: Notify Google of update
+    const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`;
+    await indexingService.notifyJobPublished(jobUrl);
+
     res.redirect('/admin/jobs');
   } catch (error) {
     console.error(error);
@@ -1244,7 +1317,12 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
 
 app.post('/admin/jobs/delete/:id', requireAdmin, async (req, res) => {
   try {
-    await deleteDoc(doc(db, 'jobs', req.params.id));
+    const id = req.params.id;
+    // NEW: Notify Google of deletion before deleting
+    const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`;
+    await indexingService.notifyJobDeleted(jobUrl);
+
+    await deleteDoc(doc(db, 'jobs', id));
     cache.flushAll();
     req.flash('success', '✅ Job deleted!');
     res.redirect('/admin/jobs');
@@ -1310,7 +1388,7 @@ app.post('/admin/blog/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// --- WALK-INS (FIXED: saves endDateTimestamp) ---
+// --- WALK-INS ---
 app.post('/admin/walkins/add', requireAdmin, async (req, res) => {
   try {
     const data = req.body;
@@ -1372,16 +1450,44 @@ app.post('/admin/walkins/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
+<<<<<<< HEAD
 // ===== SITEMAP (CACHED & OPTIMIZED) =====
 // Sitemap cache variables
 let sitemapCache = null;
 let sitemapCacheTime = 0;
 const SITEMAP_CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
+=======
+// ===== BATCH INDEXING ENDPOINT (NEW) =====
+app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
+  try {
+    const snapshot = await getDocs(collection(db, 'jobs'));
+    const urls = snapshot.docs.map(doc =>
+      `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${doc.id}`
+    );
+    let count = 0;
+    for (const url of urls) {
+      await indexingService.notifyJobPublished(url);
+      count++;
+      // Rate limit: 1 request per second (Google limit is 200/day)
+      await new Promise(resolve => setTimeout(resolve, 1000));
+    }
+    req.flash('success', `✅ Indexing requested for ${count} jobs.`);
+    res.redirect('/admin');
+  } catch (error) {
+    console.error('Batch indexing error:', error);
+    req.flash('error', 'Error during batch indexing.');
+    res.redirect('/admin');
+  }
+});
+
+// ===== SITEMAP =====
+>>>>>>> 56a4759 (implemented fucking google job board integration)
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
 
+<<<<<<< HEAD
     // Check cache
     const now = Date.now();
     if (sitemapCache && (now - sitemapCacheTime) < SITEMAP_CACHE_TTL) {
@@ -1403,6 +1509,21 @@ app.get('/sitemap.xml', async (req, res) => {
       fetchWithTimeout(getWalkins(), [], 3000),
       fetchWithTimeout(getCompanies(), [], 2000)
     ]);
+=======
+  CITIES.forEach(city => {
+    urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
+  });
+
+  ['voice', 'non-voice', 'semi-voice'].forEach(cat => {
+    urls.push({ loc: `${baseUrl}/jobs/category/${cat}`, changefreq: 'daily', priority: 0.8 });
+  });
+
+  const companies = await getCompanies();
+  companies.slice(0, 20).forEach(company => {
+    const slug = slugify(company, { lower: true });
+    urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
+  });
+>>>>>>> 56a4759 (implemented fucking google job board integration)
 
     // Static pages
     let urls = [
