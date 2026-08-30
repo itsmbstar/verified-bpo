@@ -550,7 +550,6 @@ async function smartSearch(queryText) {
   }
 }
 
-// ==================== PUBLIC ROUTES ====================
 
 // Homepage
 app.get('/', async (req, res) => {
@@ -1450,14 +1449,12 @@ app.post('/admin/walkins/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
-<<<<<<< HEAD
 // ===== SITEMAP (CACHED & OPTIMIZED) =====
 // Sitemap cache variables
 let sitemapCache = null;
 let sitemapCacheTime = 0;
 const SITEMAP_CACHE_TTL = 60 * 60 * 1000; // 1 hour
 
-=======
 // ===== BATCH INDEXING ENDPOINT (NEW) =====
 app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
   try {
@@ -1487,7 +1484,6 @@ app.get('/sitemap.xml', async (req, res) => {
   try {
     const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
 
-<<<<<<< HEAD
     // Check cache
     const now = Date.now();
     if (sitemapCache && (now - sitemapCacheTime) < SITEMAP_CACHE_TTL) {
@@ -1509,7 +1505,7 @@ app.get('/sitemap.xml', async (req, res) => {
       fetchWithTimeout(getWalkins(), [], 3000),
       fetchWithTimeout(getCompanies(), [], 2000)
     ]);
-=======
+
   CITIES.forEach(city => {
     urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
   });
