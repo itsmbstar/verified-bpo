@@ -1479,7 +1479,7 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
 });
 
 // ===== SITEMAP =====
->>>>>>> 56a4759 (implemented fucking google job board integration)
+ 56a4759 (implemented fucking google job board integration)
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
@@ -1519,7 +1519,7 @@ app.get('/sitemap.xml', async (req, res) => {
     const slug = slugify(company, { lower: true });
     urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
   });
->>>>>>> 56a4759 (implemented fucking google job board integration)
+56a4759 (implemented fucking google job board integration)
 
     // Static pages
     let urls = [
