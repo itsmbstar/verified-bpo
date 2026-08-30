@@ -213,7 +213,6 @@ function formatDate(dateString) {
   return date.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
-// FIXED: getWalkinStatus now uses endDateTimestamp
 function getWalkinStatus(dateTimestamp, endDateTimestamp) {
   if (!dateTimestamp) return 'expired';
   const now = new Date();
@@ -264,9 +263,8 @@ function generateMeta(title, description, keywords = '') {
   };
 }
 
-// CHANGED: Enhanced job schema generation with all required fields
+// ENHANCED: generateJobSchema with all required fields including validThrough and baseSalary
 function generateJobSchema(job) {
-  // Get datePosted from timestamp or createdAt
   let datePosted = new Date().toISOString();
   if (job.timestamp) {
     try {
@@ -280,7 +278,6 @@ function generateJobSchema(job) {
     } catch (e) {}
   }
 
-  // validThrough: use expiresAt if present, else +21 days from now
   const now = new Date();
   let validThrough = new Date(now.getTime() + 21 * 24 * 60 * 60 * 1000);
   if (job.expiresAt) {
@@ -290,12 +287,10 @@ function generateJobSchema(job) {
     } catch (e) {}
   }
 
-  // Parse location into locality and region
   const locationParts = (job.workLocation || job.city || 'India').split(',').map(s => s.trim());
   const addressLocality = locationParts[0] || 'India';
   const addressRegion = locationParts.length > 1 ? locationParts[1] : '';
 
-  // Build base schema
   const schema = {
     "@context": "https://schema.org",
     "@type": "JobPosting",
@@ -316,12 +311,10 @@ function generateJobSchema(job) {
     },
     "employmentType": job.jobType || "FULL_TIME",
     "datePosted": datePosted,
-    "validThrough": validThrough.toISOString()   // NEW: always present
+    "validThrough": validThrough.toISOString()
   };
 
-  // Add baseSalary if package is present
   if (job.package) {
-    // Try to extract numeric values
     const rangeMatch = job.package.match(/(\d+\.?\d*)\s*[-–]\s*(\d+\.?\d*)/);
     if (rangeMatch) {
       const minLakh = parseFloat(rangeMatch[1]);
@@ -550,8 +543,8 @@ async function smartSearch(queryText) {
   }
 }
 
+// ==================== PUBLIC ROUTES ====================
 
-// Homepage
 app.get('/', async (req, res) => {
   try {
     const allJobsSnapshot = await getDocs(collection(db, 'jobs'));
@@ -600,7 +593,6 @@ app.get('/', async (req, res) => {
   }
 });
 
-// Jobs page
 app.get('/jobs', async (req, res) => {
   try {
     const { city, type, mode, shift, company, search, page = 1 } = req.query;
@@ -664,7 +656,6 @@ app.get('/jobs', async (req, res) => {
   }
 });
 
-// Job detail
 app.get('/job/:id', async (req, res) => {
   try {
     const jobDoc = await getDoc(doc(db, 'jobs', req.params.id));
@@ -677,7 +668,6 @@ app.get('/job/:id', async (req, res) => {
     }
 
     const job = { id: jobDoc.id, ...jobDoc.data() };
-    // Decrypt HR data
     job.hrNumber = job.hrNumberEncrypted ? decryptData(job.hrNumberEncrypted) : null;
     job.hrWhatsapp = job.hrWhatsappEncrypted ? decryptData(job.hrWhatsappEncrypted) : null;
     job.hrEmail = job.hrEmailEncrypted ? decryptData(job.hrEmailEncrypted) : null;
@@ -686,12 +676,10 @@ app.get('/job/:id', async (req, res) => {
       `${job.jobRole} at ${job.companyName}`,
       `${job.jobRole} job at ${job.companyName} in ${job.workLocation}. ${(job.description || '').substring(0, 160)}`
     );
-    // CHANGED: use enhanced schema generator
     const jobSchema = generateJobSchema(job);
 
     await updateDoc(doc(db, 'jobs', req.params.id), { views: increment(1) });
 
-    // Get similar jobs
     const similarResult = await getJobs({ city: job.city || job.workLocation }, 1, 5);
 
     res.render('job-detail', {
@@ -712,7 +700,6 @@ app.get('/job/:id', async (req, res) => {
   }
 });
 
-// Blog listing
 app.get('/blog', async (req, res) => {
   try {
     const { category } = req.query;
@@ -747,7 +734,6 @@ app.get('/blog', async (req, res) => {
   }
 });
 
-// Blog detail
 app.get('/blog/:slug', async (req, res) => {
   try {
     const q = query(collection(db, 'blogPosts'), where('slug', '==', req.params.slug));
@@ -791,7 +777,6 @@ app.get('/blog/:slug', async (req, res) => {
   }
 });
 
-// Walk-in listing
 app.get('/walk-in-jobs', async (req, res) => {
   try {
     const allWalkins = await getWalkins();
@@ -862,7 +847,6 @@ app.get('/walk-in-jobs', async (req, res) => {
   }
 });
 
-// Walk-in detail
 app.get('/walk-in/:slug', async (req, res) => {
   try {
     const q = query(collection(db, 'walkins'), where('slug', '==', req.params.slug));
@@ -927,7 +911,6 @@ app.get('/privacy', (req, res) => {
 
 // ===== PROGRAMMATIC SEO PAGES =====
 
-// City pages
 app.get('/jobs/in/:city', async (req, res) => {
   try {
     const citySlug = req.params.city;
@@ -963,7 +946,6 @@ app.get('/jobs/in/:city', async (req, res) => {
   }
 });
 
-// Category pages
 app.get('/jobs/category/:category', async (req, res) => {
   try {
     const category = req.params.category;
@@ -999,7 +981,6 @@ app.get('/jobs/category/:category', async (req, res) => {
   }
 });
 
-// Company pages
 app.get('/jobs/company/:companySlug', async (req, res) => {
   try {
     const companySlug = req.params.companySlug;
@@ -1054,7 +1035,6 @@ app.get('/jobs.rss', async (req, res) => {
 
 // ===== ADMIN ROUTES =====
 
-// Admin Login - GET
 app.get('/admin-login', (req, res) => {
   res.render('admin-login', {
     error: req.query.error || '',
@@ -1063,7 +1043,6 @@ app.get('/admin-login', (req, res) => {
   });
 });
 
-// Admin Login - POST
 app.post('/admin-login', (req, res) => {
   const { email, password } = req.body;
   const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@verifiedbpo.in';
@@ -1078,7 +1057,6 @@ app.post('/admin-login', (req, res) => {
   }
 });
 
-// Admin login API (for AJAX)
 app.post('/api/admin-login', async (req, res) => {
   try {
     const { email, password } = req.body;
@@ -1099,7 +1077,6 @@ app.get('/admin-logout', (req, res) => {
   res.redirect('/');
 });
 
-// Admin Dashboard
 app.get('/admin', requireAdmin, async (req, res) => {
   try {
     const jobsSnapshot = await getDocs(collection(db, 'jobs'));
@@ -1133,7 +1110,6 @@ app.get('/admin', requireAdmin, async (req, res) => {
   }
 });
 
-// Admin Jobs
 app.get('/admin/jobs', requireAdmin, async (req, res) => {
   try {
     const { search } = req.query;
@@ -1173,7 +1149,6 @@ app.get('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// Admin Blog
 app.get('/admin/blog', requireAdmin, async (req, res) => {
   try {
     const { search } = req.query;
@@ -1206,7 +1181,6 @@ app.get('/admin/blog/edit/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// Admin Walk-ins
 app.get('/admin/walkins', requireAdmin, async (req, res) => {
   try {
     const { search } = req.query;
@@ -1262,7 +1236,6 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     data.timestamp = new Date();
     data.clicks = 0;
     data.views = 0;
-    // NEW: set expiresAt to 21 days from now if not provided
     if (!data.expiresAt) {
       data.expiresAt = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString();
     }
@@ -1274,7 +1247,6 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     cache.flushAll();
     req.flash('success', '✅ Job added successfully!');
 
-    // NEW: Notify Google Indexing API
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${docRef.id}`;
     await indexingService.notifyJobPublished(jobUrl);
 
@@ -1290,7 +1262,6 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
     const data = req.body;
-    // NEW: ensure expiresAt is set
     if (!data.expiresAt) {
       data.expiresAt = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString();
     }
@@ -1302,7 +1273,6 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
     cache.flushAll();
     req.flash('success', '✅ Job updated!');
 
-    // NEW: Notify Google of update
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`;
     await indexingService.notifyJobPublished(jobUrl);
 
@@ -1317,7 +1287,6 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
 app.post('/admin/jobs/delete/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
-    // NEW: Notify Google of deletion before deleting
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`;
     await indexingService.notifyJobDeleted(jobUrl);
 
@@ -1449,12 +1418,6 @@ app.post('/admin/walkins/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// ===== SITEMAP (CACHED & OPTIMIZED) =====
-// Sitemap cache variables
-let sitemapCache = null;
-let sitemapCacheTime = 0;
-const SITEMAP_CACHE_TTL = 60 * 60 * 1000; // 1 hour
-
 // ===== BATCH INDEXING ENDPOINT (NEW) =====
 app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
   try {
@@ -1466,7 +1429,6 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
     for (const url of urls) {
       await indexingService.notifyJobPublished(url);
       count++;
-      // Rate limit: 1 request per second (Google limit is 200/day)
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
     req.flash('success', `✅ Indexing requested for ${count} jobs.`);
@@ -1479,32 +1441,41 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
 });
 
 // ===== SITEMAP =====
- 56a4759 (implemented fucking google job board integration)
 app.get('/sitemap.xml', async (req, res) => {
-  try {
-    const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
-
-    // Check cache
-    const now = Date.now();
-    if (sitemapCache && (now - sitemapCacheTime) < SITEMAP_CACHE_TTL) {
-      res.header('Content-Type', 'application/xml');
-      return res.send(sitemapCache);
-    }
-
-    // Fetch data with timeouts and fallbacks
-    const fetchWithTimeout = (promise, fallback, timeoutMs = 5000) => {
-      return Promise.race([
-        promise,
-        new Promise((resolve) => setTimeout(() => resolve(fallback), timeoutMs))
-      ]).catch(() => fallback);
-    };
-
-    const [jobs, posts, walkins, companies] = await Promise.all([
-      fetchWithTimeout(getAllJobs(), [], 4000),
-      fetchWithTimeout(getBlogPosts(), [], 3000),
-      fetchWithTimeout(getWalkins(), [], 3000),
-      fetchWithTimeout(getCompanies(), [], 2000)
-    ]);
+  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
+  const jobs = await getAllJobs();
+  const posts = await getBlogPosts();
+  const walkins = await getWalkins();
+  
+  let urls = [
+    { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
+    { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
+    { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
+    { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 },
+    { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: 0.5 },
+    { loc: `${baseUrl}/contact`, changefreq: 'monthly', priority: 0.5 }
+  ];
+  
+  jobs.forEach(job => urls.push({ 
+    loc: `${baseUrl}/job/${job.id}`, 
+    changefreq: 'weekly', 
+    priority: 0.8,
+    lastmod: job.timestamp ? new Date(job.timestamp).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+  }));
+  
+  posts.forEach(post => urls.push({ 
+    loc: `${baseUrl}/blog/${post.slug}`, 
+    changefreq: 'weekly', 
+    priority: 0.7,
+    lastmod: post.updatedAt ? new Date(post.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
+  }));
+  
+  walkins.forEach(w => urls.push({ 
+    loc: `${baseUrl}/walk-in/${w.slug}`, 
+    changefreq: 'daily', 
+    priority: 0.8,
+    lastmod: new Date().toISOString().split('T')[0]
+  }));
 
   CITIES.forEach(city => {
     urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
@@ -1519,69 +1490,8 @@ app.get('/sitemap.xml', async (req, res) => {
     const slug = slugify(company, { lower: true });
     urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
   });
-56a4759 (implemented fucking google job board integration)
 
-    // Static pages
-    let urls = [
-      { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
-      { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
-      { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
-      { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 },
-      { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: 0.5 },
-      { loc: `${baseUrl}/contact`, changefreq: 'monthly', priority: 0.5 }
-    ];
-
-    // Jobs (limit to 500)
-    const jobsLimited = jobs.slice(0, 500);
-    jobsLimited.forEach(job => {
-      urls.push({
-        loc: `${baseUrl}/job/${job.id}`,
-        changefreq: 'weekly',
-        priority: 0.8,
-        lastmod: job.timestamp ? new Date(job.timestamp).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
-      });
-    });
-
-    // Blogs (limit to 100)
-    const postsLimited = posts.slice(0, 100);
-    postsLimited.forEach(post => {
-      urls.push({
-        loc: `${baseUrl}/blog/${post.slug}`,
-        changefreq: 'weekly',
-        priority: 0.7,
-        lastmod: post.updatedAt ? new Date(post.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
-      });
-    });
-
-    // Walk-ins
-    walkins.forEach(w => {
-      urls.push({
-        loc: `${baseUrl}/walk-in/${w.slug}`,
-        changefreq: 'daily',
-        priority: 0.8,
-        lastmod: new Date().toISOString().split('T')[0]
-      });
-    });
-
-    // City pages
-    CITIES.forEach(city => {
-      urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
-    });
-
-    // Category pages
-    ['voice', 'non-voice', 'semi-voice'].forEach(cat => {
-      urls.push({ loc: `${baseUrl}/jobs/category/${cat}`, changefreq: 'daily', priority: 0.8 });
-    });
-
-    // Company pages (top 20)
-    const companiesLimited = companies.slice(0, 20);
-    companiesLimited.forEach(company => {
-      const slug = slugify(company, { lower: true });
-      urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
-    });
-
-    // Build XML
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url>
     <loc>${u.loc}</loc>
@@ -1590,27 +1500,8 @@ ${urls.map(u => `  <url>
     <priority>${u.priority}</priority>
   </url>`).join('\n')}
 </urlset>`;
-
-    // Cache
-    sitemapCache = xml;
-    sitemapCacheTime = now;
-
-    res.header('Content-Type', 'application/xml');
-    res.send(xml);
-  } catch (error) {
-    console.error('Sitemap error:', error);
-    // Fallback minimal sitemap
-    const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
-    const fallbackXml = `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>${baseUrl}</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
-  <url><loc>${baseUrl}/jobs</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
-  <url><loc>${baseUrl}/blog</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
-  <url><loc>${baseUrl}/walk-in-jobs</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
-</urlset>`;
-    res.header('Content-Type', 'application/xml');
-    res.status(200).send(fallbackXml);
-  }
+  res.header('Content-Type', 'application/xml');
+  res.send(xml);
 });
 
 // ===== ROBOTS.TXT =====
@@ -1638,7 +1529,6 @@ app.post('/api/contact', async (req, res) => {
   }
 });
 
-// Search suggestions API
 app.get('/api/search-suggestions', async (req, res) => {
   try {
     const query = req.query.q || '';
@@ -1664,7 +1554,6 @@ app.get('/api/search-suggestions', async (req, res) => {
   }
 });
 
-// Track walk-in click
 app.post('/api/track-walkin-click', async (req, res) => {
   try {
     const { slug, action } = req.body;
@@ -1679,7 +1568,6 @@ app.post('/api/track-walkin-click', async (req, res) => {
   }
 });
 
-// Track share
 app.post('/api/track-share', async (req, res) => {
   try {
     const { slug, platform } = req.body;
@@ -1689,7 +1577,6 @@ app.post('/api/track-share', async (req, res) => {
   }
 });
 
-// Track filter
 app.post('/api/track-filter', async (req, res) => {
   res.json({ success: true });
 });
