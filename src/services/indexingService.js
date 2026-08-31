@@ -1,4 +1,3 @@
-// src/services/indexingService.js
 const { google } = require('googleapis');
 const { JWT } = require('google-auth-library');
 
