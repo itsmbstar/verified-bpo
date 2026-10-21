@@ -1,3 +1,25 @@
+<%
+  const faqItems = [
+    { q: 'Do I need to register before the walk-in?', a: 'No, walk-ins are open to all. Simply show up at the venue on the scheduled date and time with the required documents.' },
+    { q: 'What documents should I bring?', a: (typeof walkIn !== 'undefined' && walkIn.documents) ? walkIn.documents : 'Check the documents section above for the full list.' },
+    { q: "What's the interview process?", a: "Typically you'll fill in a form, have a brief interview with HR, and get feedback on the same day. The exact process may vary by company." },
+    { q: 'How much does it cost?', a: 'Walk-in interviews on VerifiedBPO are completely free. There are no registration fees or hidden charges.' },
+    { q: 'Is this company verified?', a: (typeof walkIn !== 'undefined' && walkIn.verified) ? `${walkIn.companyName} is verified by VerifiedBPO.` : 'All companies on our platform are carefully verified to ensure your safety and security.' },
+    { q: "What if I can't attend?", a: 'Contact the HR person directly using the phone or email provided above. They can guide you on rescheduling or other opportunities.' }
+  ];
+  const faqSchemaData = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    'mainEntity': faqItems.map(function(item) {
+      return {
+        '@type': 'Question',
+        'name': item.q,
+        'acceptedAnswer': { '@type': 'Answer', 'text': item.a }
+      };
+    })
+  };
+  const faqSchemaLocal = JSON.stringify(faqSchemaData).replace(/</g, '\\u003c');
+%>
 <%- include('../partials/head', {
   title: meta.title || `${walkIn.title} - Walk-in Interview | VerifiedBPO`,
   description: meta.description || `${walkIn.role} walk-in at ${walkIn.companyName}. ${walkIn.formattedDate}. Direct HR contact. Free and verified.`,
@@ -5,6 +27,8 @@
   canonicalUrl: `${siteUrl}/walk-in/${walkIn.slug}`,
   ogTitle: `${walkIn.role} Walk-in at ${walkIn.companyName}`,
   ogDescription: `Walk-in interview for ${walkIn.role} at ${walkIn.companyName} on ${walkIn.formattedDate}. Direct HR contact.`,
+  breadcrumbSchema: typeof breadcrumbSchema !== 'undefined' ? breadcrumbSchema : null,
+  faqSchema: faqSchemaLocal,
   currentPath: `/walk-in/${walkIn.slug}`
 }) %>
 
@@ -241,7 +265,7 @@
         <% if (walkIn.status !== 'expired') { %>
           <div class="countdown-card">
             <h3><i class="fas fa-clock"></i> Walk-in Starts In</h3>
-            <div class="countdown-timer" id="countdown" data-date="<%= walkIn.eventDate || walkIn.dateTimestamp %>">
+<div class="countdown-timer" id="countdown" data-date="<%= walkIn.dateTimestamp %>">
               <div class="time-unit">
                 <span class="time-value days">-</span>
                 <span class="time-label">Days</span>
@@ -370,7 +394,7 @@
       const title = '<%= walkIn.title %>';
       const description = '<%= walkIn.description ? walkIn.description.substring(0, 200).replace(/'/g, "\\'") : "" %>';
       const venue = '<%= walkIn.venue.replace(/'/g, "\\'") %>';
-      const date = '<%= walkIn.eventDate || walkIn.dateTimestamp %>';
+const date = '<%= walkIn.dateTimestamp %>';
       const time = '<%= walkIn.time || "10:00 AM" %>';
 
       const startDate = new Date(date);

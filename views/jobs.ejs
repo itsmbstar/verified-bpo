@@ -1,11 +1,12 @@
 <%- include('partials/head', { 
-  title: meta.title || 'All BPO Jobs in India | Direct HR Contact',
-  description: meta.description || 'Browse all BPO jobs with direct HR contact. Filter by voice type, work mode, shift, and company. 100% verified opportunities.',
+  title: meta.title || 'Best BPO Jobs in India | Direct HR Contact',
+  description: meta.description || 'Browse the best BPO jobs in India with direct HR contact. Filter by voice type, work mode, shift, and company. 100% verified.',
   keywords: meta.keywords || 'BPO jobs, call center jobs, direct HR, verified jobs, India',
-  canonicalUrl: siteUrl + '/jobs',
-  ogTitle: 'All BPO Jobs in India - VerifiedBPO',
+  canonicalUrl: siteUrl + (typeof currentPath !== 'undefined' && currentPath ? currentPath : '/jobs'),
+  ogTitle: 'Best BPO Jobs in India - VerifiedBPO',
   ogDescription: 'Find verified BPO jobs with direct HR contact. Filter by type, mode, shift, and company.',
-  currentPath: '/jobs'
+  noIndex: typeof noIndex !== 'undefined' ? noIndex : false,
+  currentPath: typeof currentPath !== 'undefined' && currentPath ? currentPath : '/jobs'
 }) %>
 
 <%- include('partials/navbar') %>
@@ -15,9 +16,9 @@
     <!-- ===== PAGE HEADER ===== -->
     <div class="page-header">
       <div>
-        <h1>All BPO Jobs</h1>
+                <h1>Best BPO Jobs in India</h1>
         <p class="page-subtitle">
-          <span class="job-count"><%= jobs ? jobs.length : 0 %></span> verified opportunities with direct HR contact
+          <span class="job-count"><%= jobs ? jobs.length : 0 %></span> verified opportunities with direct HR contact — updated daily
         </p>
       </div>
       <div class="header-actions">

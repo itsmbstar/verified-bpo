@@ -10,9 +10,16 @@ class IndexingService {
   async initialize() {
     if (this.initialized) return;
     try {
+      const key = process.env.GOOGLE_PRIVATE_KEY;
+      if (!key) {
+        throw new Error('GOOGLE_PRIVATE_KEY is not set');
+      }
+      if (!process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL) {
+        throw new Error('GOOGLE_SERVICE_ACCOUNT_EMAIL is not set');
+      }
       const auth = new JWT({
         email: process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL,
-        key: process.env.GOOGLE_PRIVATE_KEY.replace(/\\n/g, '\n'),
+        key: key.replace(/\\n/g, '\n'),
         scopes: ['https://www.googleapis.com/auth/indexing'],
       });
       this.indexing = google.indexing({ version: 'v3', auth });
@@ -25,9 +32,9 @@ class IndexingService {
   }
 
   async notifyJobPublished(url) {
-    await this.ensureInit();
-    if (!this.indexing) return;
     try {
+      await this.ensureInit();
+      if (!this.indexing) return null;
       const response = await this.indexing.urlNotifications.publish({
         requestBody: { url, type: 'URL_UPDATED' },
       });
@@ -35,13 +42,14 @@ class IndexingService {
       return response.data;
     } catch (error) {
       console.error(`❌ Indexing notification failed for ${url}:`, error.message);
+      return null;
     }
   }
 
   async notifyJobDeleted(url) {
-    await this.ensureInit();
-    if (!this.indexing) return;
     try {
+      await this.ensureInit();
+      if (!this.indexing) return null;
       const response = await this.indexing.urlNotifications.publish({
         requestBody: { url, type: 'URL_DELETED' },
       });
@@ -49,6 +57,7 @@ class IndexingService {
       return response.data;
     } catch (error) {
       console.error(`❌ Deletion notification failed for ${url}:`, error.message);
+      return null;
     }
   }
 

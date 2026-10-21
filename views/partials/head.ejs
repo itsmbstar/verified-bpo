@@ -22,14 +22,14 @@
     <link rel="apple-touch-icon" href="/fevicon.png">
     
     <!-- ===== CANONICAL URL ===== -->
-    <link rel="canonical" href="<%= typeof canonicalUrl !== 'undefined' && canonicalUrl ? canonicalUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://verifiedbpo.com' + (currentPath || '')) %>">
+    <link rel="canonical" href="<%= typeof canonicalUrl !== 'undefined' && canonicalUrl ? canonicalUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://www.verifiedbpo.com' + (currentPath || '')) %>">
     
     <!-- ===== OPEN GRAPH ===== -->
     <meta property="og:title" content="<%= typeof ogTitle !== 'undefined' && ogTitle ? ogTitle : (typeof title !== 'undefined' && title ? title : 'VerifiedBPO - BPO Jobs with Direct HR Contact') %>">
     <meta property="og:description" content="<%= typeof ogDescription !== 'undefined' && ogDescription ? ogDescription : (typeof description !== 'undefined' && description ? description : 'Find verified BPO jobs with direct HR contact. 100% free, no scams.') %>">
     <meta property="og:type" content="<%= typeof ogType !== 'undefined' ? ogType : 'website' %>">
-    <meta property="og:url" content="<%= typeof ogUrl !== 'undefined' && ogUrl ? ogUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://verifiedbpo.com' + (currentPath || '')) %>">
-    <meta property="og:image" content="<%= typeof ogImage !== 'undefined' && ogImage ? ogImage : 'https://verifiedbpo.com/VERIFIEDBPO.png' %>">
+    <meta property="og:url" content="<%= typeof ogUrl !== 'undefined' && ogUrl ? ogUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://www.verifiedbpo.com' + (currentPath || '')) %>">
+    <meta property="og:image" content="<%= typeof ogImage !== 'undefined' && ogImage ? ogImage : 'https://www.verifiedbpo.com/VERIFIEDBPO.png' %>">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:site_name" content="VerifiedBPO">
@@ -39,7 +39,7 @@
     <meta name="twitter:card" content="<%= typeof twitterCard !== 'undefined' ? twitterCard : 'summary_large_image' %>">
     <meta name="twitter:title" content="<%= typeof twitterTitle !== 'undefined' && twitterTitle ? twitterTitle : (typeof title !== 'undefined' && title ? title : 'VerifiedBPO - BPO Jobs with Direct HR Contact') %>">
     <meta name="twitter:description" content="<%= typeof twitterDescription !== 'undefined' && twitterDescription ? twitterDescription : (typeof description !== 'undefined' && description ? description : 'Find verified BPO jobs with direct HR contact. 100% free, no scams.') %>">
-    <meta name="twitter:image" content="<%= typeof twitterImage !== 'undefined' && twitterImage ? twitterImage : 'https://verifiedbpo.com/VERIFIEDBPO.png' %>">
+    <meta name="twitter:image" content="<%= typeof twitterImage !== 'undefined' && twitterImage ? twitterImage : 'https://www.verifiedbpo.com/VERIFIEDBPO.png' %>">
     <meta name="twitter:site" content="@VerifiedBPO">
     
     <!-- ===== FONT AWESOME ===== -->
@@ -63,6 +63,18 @@
     <% if (typeof blogSchema !== 'undefined' && blogSchema) { %>
     <script type="application/ld+json">
         <%- blogSchema %>
+    </script>
+    <% } %>
+    
+    <% if (typeof breadcrumbSchema !== 'undefined' && breadcrumbSchema) { %>
+    <script type="application/ld+json">
+        <%- breadcrumbSchema %>
+    </script>
+    <% } %>
+    
+    <% if (typeof faqSchema !== 'undefined' && faqSchema) { %>
+    <script type="application/ld+json">
+        <%- faqSchema %>
     </script>
     <% } %>
     

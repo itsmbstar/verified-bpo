@@ -12,24 +12,24 @@ const slugify = require('slugify');
 const connectFlash = require('connect-flash');
 const multer = require('multer');
 
-// NEW: Import indexing service
+// Indexing service (Google Indexing API)
 const indexingService = require('./src/services/indexingService');
 
 dotenv.config();
 
 // ===== FIREBASE =====
 const { initializeApp } = require('firebase/app');
-const { 
-  getFirestore, 
-  collection, 
-  getDocs, 
-  doc, 
-  getDoc, 
-  setDoc, 
+const {
+  getFirestore,
+  collection,
+  getDocs,
+  doc,
+  getDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
-  query, 
-  where, 
+  query,
+  where,
   addDoc,
   orderBy,
   limit,
@@ -49,14 +49,14 @@ const cache = new NodeCache({
 // ===== MULTER SETUP (for blog featured images) =====
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    cb(null, 'public/uploads/')
+    cb(null, 'public/uploads/');
   },
   filename: function (req, file, cb) {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
     cb(null, 'blog-' + uniqueSuffix + path.extname(file.originalname));
   }
 });
-const upload = multer({ 
+const upload = multer({
   storage: storage,
   limits: { fileSize: 5 * 1024 * 1024 },
   fileFilter: function (req, file, cb) {
@@ -120,7 +120,7 @@ app.use((req, res, next) => {
   };
   res.locals.admin = req.session.admin || null;
   res.locals.currentPath = req.path;
-  res.locals.siteUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
+  res.locals.siteUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
   res.locals.year = new Date().getFullYear();
   next();
 });
@@ -182,8 +182,12 @@ function decryptData(encryptedText) {
 }
 
 // ===== HELPERS =====
+
+// CITIES: added Navi Mumbai + Thane (present in your GSC top queries)
 const CITIES = [
   { name: 'Mumbai', slug: 'mumbai', state: 'Maharashtra' },
+  { name: 'Navi Mumbai', slug: 'navi-mumbai', state: 'Maharashtra' },
+  { name: 'Thane', slug: 'thane', state: 'Maharashtra' },
   { name: 'Bangalore', slug: 'bangalore', state: 'Karnataka' },
   { name: 'Pune', slug: 'pune', state: 'Maharashtra' },
   { name: 'Hyderabad', slug: 'hyderabad', state: 'Telangana' },
@@ -217,10 +221,10 @@ function getWalkinStatus(dateTimestamp, endDateTimestamp) {
   if (!dateTimestamp) return 'expired';
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  
+
   const startDate = new Date(dateTimestamp);
   const startOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-  
+
   if (endDateTimestamp) {
     const endDate = new Date(endDateTimestamp);
     const endOnly = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
@@ -228,7 +232,7 @@ function getWalkinStatus(dateTimestamp, endDateTimestamp) {
     if (today < startOnly) return 'upcoming';
     return 'expired';
   }
-  
+
   if (today.getTime() === startOnly.getTime()) return 'today';
   if (today < startOnly) return 'upcoming';
   return 'expired';
@@ -240,19 +244,41 @@ function getDaysUntil(dateTimestamp, endDateTimestamp) {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const startDate = new Date(dateTimestamp);
   const startOnly = new Date(startDate.getFullYear(), startDate.getMonth(), startDate.getDate());
-  
+
   let targetDate = startOnly;
   if (endDateTimestamp && today > startOnly) {
     const endDate = new Date(endDateTimestamp);
     targetDate = new Date(endDate.getFullYear(), endDate.getMonth(), endDate.getDate());
   }
-  
+
   const diffTime = targetDate.getTime() - today.getTime();
   const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
   if (diffDays < 0) return 'Expired';
   if (diffDays === 0) return 'TODAY';
   if (diffDays === 1) return 'Tomorrow';
   return `${diffDays} days`;
+}
+
+// ===== SAFE DATE PARSERS (handles Firestore Timestamp, JS Date, ISO string, epoch number) =====
+function toSafeDate(value) {
+  if (!value) return null;
+  try {
+    let d = null;
+    if (typeof value.toDate === 'function') d = value.toDate();
+    else if (value instanceof Date) d = value;
+    else if (typeof value === 'number') d = new Date(value);
+    else if (typeof value === 'string') d = new Date(value);
+    else if (typeof value === 'object' && typeof value.seconds === 'number') d = new Date(value.seconds * 1000);
+    if (!d || isNaN(d.getTime())) return null;
+    return d;
+  } catch (e) {
+    return null;
+  }
+}
+
+function toSafeISODate(value) {
+  const d = toSafeDate(value);
+  return d ? d.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
 }
 
 function generateMeta(title, description, keywords = '') {
@@ -263,124 +289,178 @@ function generateMeta(title, description, keywords = '') {
   };
 }
 
-// ENHANCED: generateJobSchema with all required fields including validThrough and baseSalary
+// ===== GOOGLE JOBPOSTING SCHEMA (FULL REPLACEMENT) =====
+// Fixes: employmentType enum, LPA parsing, streetAddress, postalCode, baseSalary,
+// identifier, directApply, jobLocationType for WFH/hybrid.
 function generateJobSchema(job) {
-  let datePosted = new Date().toISOString();
-  if (job.timestamp) {
-    try {
-      const d = new Date(job.timestamp);
-      if (!isNaN(d.getTime())) datePosted = d.toISOString();
-    } catch (e) {}
-  } else if (job.createdAt) {
-    try {
-      const d = new Date(job.createdAt);
-      if (!isNaN(d.getTime())) datePosted = d.toISOString();
-    } catch (e) {}
-  }
-
   const now = new Date();
-  let validThrough = new Date(now.getTime() + 21 * 24 * 60 * 60 * 1000);
-  if (job.expiresAt) {
-    try {
-      const d = new Date(job.expiresAt);
-      if (!isNaN(d.getTime())) validThrough = d;
-    } catch (e) {}
+
+  // datePosted
+    const _datePostedObj = toSafeDate(job.timestamp) || toSafeDate(job.createdAt);
+  const datePosted = _datePostedObj ? _datePostedObj.toISOString() : now.toISOString();
+  // validThrough (default 60 days)
+   let validThrough = new Date(new Date(datePosted).getTime() + 60 * 24 * 60 * 60 * 1000);
+  const _expiresObj = toSafeDate(job.expiresAt);
+  if (_expiresObj) validThrough = _expiresObj;
+  if (validThrough < now) {
+    validThrough = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
   }
 
-  const locationParts = (job.workLocation || job.city || 'India').split(',').map(s => s.trim());
-  const addressLocality = locationParts[0] || 'India';
-  const addressRegion = locationParts.length > 1 ? locationParts[1] : '';
+  // Location parsing
+  const locationStr = String(job.workLocation || job.city || 'India').trim();
+  const locationParts = locationStr.split(',').map(s => s.trim()).filter(Boolean);
+  const addressLocality = locationParts[0] || job.city || 'India';
+  const addressRegion = locationParts[1] || '';
 
-  const schema = {
-    "@context": "https://schema.org",
-    "@type": "JobPosting",
-    "title": job.jobRole || job.role || 'Position Available',
-    "description": (job.description || `${job.jobRole || job.role} position at ${job.companyName}`).replace(/<[^>]*>/g, '').substring(0, 5000),
-    "hiringOrganization": {
-      "@type": "Organization",
-      "name": job.companyName || 'Company Name'
-    },
-    "jobLocation": {
-      "@type": "Place",
-      "address": {
-        "@type": "PostalAddress",
-        "addressLocality": addressLocality,
-        "addressRegion": addressRegion,
-        "addressCountry": "IN"
-      }
-    },
-    "employmentType": job.jobType || "FULL_TIME",
-    "datePosted": datePosted,
-    "validThrough": validThrough.toISOString()
+  // Employment type — schema.org valid enums
+  const employmentTypeMap = {
+    'full_time': 'FULL_TIME',
+    'full-time': 'FULL_TIME',
+    'fulltime': 'FULL_TIME',
+    'full time': 'FULL_TIME',
+    'part_time': 'PART_TIME',
+    'part-time': 'PART_TIME',
+    'parttime': 'PART_TIME',
+    'part time': 'PART_TIME',
+    'contract': 'CONTRACTOR',
+    'contractor': 'CONTRACTOR',
+    'temporary': 'TEMPORARY',
+    'internship': 'INTERN',
+    'intern': 'INTERN',
+    'volunteer': 'VOLUNTEER',
+    'per_diem': 'PER_DIEM',
+    'per-diem': 'PER_DIEM',
+    'other': 'OTHER'
   };
+  const jtRaw = String(job.jobType || 'FULL_TIME').toLowerCase().trim();
+  const employmentType = employmentTypeMap[jtRaw] || 'FULL_TIME';
 
-  if (job.package) {
-    const rangeMatch = job.package.match(/(\d+\.?\d*)\s*[-–]\s*(\d+\.?\d*)/);
+  // Salary parser — handles "2-3 LPA", "2.5 Lakh", "30k", "25000"
+  function parseSalary(pkg) {
+    if (!pkg) return null;
+    const s = String(pkg).toLowerCase().trim();
+    const rangeMatch = s.match(/(\d+\.?\d*)\s*(?:-|to|–)\s*(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
     if (rangeMatch) {
-      const minLakh = parseFloat(rangeMatch[1]);
-      const maxLakh = parseFloat(rangeMatch[2]);
-      schema.baseSalary = {
-        "@type": "MonetaryAmount",
-        "currency": "INR",
-        "value": {
-          "@type": "QuantitativeValue",
-          "minValue": minLakh * 100000,
-          "maxValue": maxLakh * 100000,
-          "unitText": "YEAR"
-        }
-      };
-    } else {
-      const singleMatch = job.package.match(/(\d+\.?\d*)\s*(Lakh|Lac|L)/i);
-      if (singleMatch) {
-        const val = parseFloat(singleMatch[1]) * 100000;
-        schema.baseSalary = {
-          "@type": "MonetaryAmount",
-          "currency": "INR",
-          "value": {
-            "@type": "QuantitativeValue",
-            "value": val,
-            "unitText": "YEAR"
-          }
-        };
+      const min = parseFloat(rangeMatch[1]);
+      const max = parseFloat(rangeMatch[2]);
+      const unit = (rangeMatch[3] || 'lpa').toLowerCase();
+      if (['lpa', 'lakh', 'lakhs', 'lac', 'lacs', 'l'].includes(unit)) {
+        return { minValue: Math.round(min * 100000), maxValue: Math.round(max * 100000), unitText: 'YEAR' };
+      } else if (['k', 'thousand'].includes(unit)) {
+        return { minValue: Math.round(min * 1000), maxValue: Math.round(max * 1000), unitText: 'MONTH' };
       }
     }
+    const singleMatch = s.match(/(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
+    if (singleMatch) {
+      const val = parseFloat(singleMatch[1]);
+      const unit = (singleMatch[2] || '').toLowerCase();
+      if (['lpa', 'lakh', 'lakhs', 'lac', 'lacs', 'l'].includes(unit)) {
+        return { value: Math.round(val * 100000), unitText: 'YEAR' };
+      } else if (['k', 'thousand'].includes(unit)) {
+        return { value: Math.round(val * 1000), unitText: 'MONTH' };
+      } else if (val >= 1000) {
+        return { value: Math.round(val), unitText: 'MONTH' };
+      }
+    }
+    return null;
+  }
+  const salaryData = parseSalary(job.package);
+
+  // Build schema
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'JobPosting',
+    'title': job.jobRole || job.role || 'Position Available',
+    'description': String(job.description || `${job.jobRole || job.role} position at ${job.companyName}`)
+      .replace(/<[^>]*>/g, '')
+      .substring(0, 5000),
+    'datePosted': datePosted,
+    'validThrough': validThrough.toISOString(),
+    'employmentType': employmentType,
+    'identifier': {
+      '@type': 'PropertyValue',
+      'name': job.companyName || 'VerifiedBPO',
+      'value': String(job.id || 'unknown')
+    },
+    'directApply': true,
+    'hiringOrganization': {
+      '@type': 'Organization',
+      'name': job.companyName || 'Company Name',
+      'sameAs': job.companyWebsite || process.env.SITE_URL || 'https://www.verifiedbpo.com'
+    },
+    'jobLocation': {
+      '@type': 'Place',
+      'address': {
+        '@type': 'PostalAddress',
+        'streetAddress': job.streetAddress || locationStr,
+        'addressLocality': addressLocality,
+        'addressRegion': addressRegion,
+        'addressCountry': 'IN'
+      }
+    }
+  };
+
+  if (job.postalCode) {
+    schema.jobLocation.address.postalCode = String(job.postalCode);
+  }
+
+  if (salaryData) {
+    schema.baseSalary = {
+      '@type': 'MonetaryAmount',
+      'currency': job.currency || 'INR',
+      'value': { '@type': 'QuantitativeValue', 'unitText': salaryData.unitText }
+    };
+    if (salaryData.minValue != null) {
+      schema.baseSalary.value.minValue = salaryData.minValue;
+      schema.baseSalary.value.maxValue = salaryData.maxValue;
+    } else {
+      schema.baseSalary.value.value = salaryData.value;
+    }
+  }
+
+  const modeLower = String(job.workMode || '').toLowerCase();
+  const isRemote = modeLower === 'wfh' || modeLower === 'remote';
+  const isHybrid = modeLower === 'hybrid';
+  if (isRemote || isHybrid) {
+    schema.jobLocationType = 'TELECOMMUTE';
+    schema.applicantLocationRequirements = { '@type': 'Country', 'name': 'India' };
   }
 
   return schema;
 }
 
 function generateBlogSchema(post) {
-  let datePublished = new Date().toISOString();
-  let dateModified = new Date().toISOString();
-  
-  if (post.createdAt) {
-    try {
-      const d = new Date(post.createdAt);
-      if (!isNaN(d.getTime())) datePublished = d.toISOString();
-    } catch (e) {}
-  }
-  if (post.updatedAt) {
-    try {
-      const d = new Date(post.updatedAt);
-      if (!isNaN(d.getTime())) dateModified = d.toISOString();
-    } catch (e) {}
-  }
-
+    const _createdObj = toSafeDate(post.createdAt);
+  const _updatedObj = toSafeDate(post.updatedAt);
+  const datePublished = _createdObj ? _createdObj.toISOString() : new Date().toISOString();
+  const dateModified = _updatedObj ? _updatedObj.toISOString() : new Date().toISOString();
   return {
-    "@context": "https://schema.org",
-    "@type": "BlogPosting",
-    "headline": post.title || '',
-    "description": post.excerpt || (post.title ? post.title.substring(0, 160) : ''),
-    "author": {
-      "@type": "Person",
-      "name": post.author || "VerifiedBPO Team"
-    },
-    "datePublished": datePublished,
-    "dateModified": dateModified,
-    "mainEntityOfPage": {
-      "@type": "WebPage",
-      "@id": process.env.SITE_URL + '/blog/' + post.slug
+    '@context': 'https://schema.org',
+    '@type': 'BlogPosting',
+    'headline': post.title || '',
+    'description': post.excerpt || (post.title ? post.title.substring(0, 160) : ''),
+    'author': { '@type': 'Person', 'name': post.author || 'VerifiedBPO Team' },
+    'datePublished': datePublished,
+    'dateModified': dateModified,
+    'mainEntityOfPage': {
+      '@type': 'WebPage',
+      '@id': (process.env.SITE_URL || 'https://www.verifiedbpo.com') + '/blog/' + post.slug
     }
+  };
+}
+
+// NEW: BreadcrumbList schema helper
+function generateBreadcrumbSchema(items, siteUrl) {
+  const base = siteUrl || process.env.SITE_URL || 'https://www.verifiedbpo.com';
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    'itemListElement': items.map((item, idx) => ({
+      '@type': 'ListItem',
+      'position': idx + 1,
+      'name': item.name,
+      'item': String(item.url).startsWith('http') ? item.url : base + item.url
+    }))
   };
 }
 
@@ -396,6 +476,10 @@ function requireAdmin(req, res, next) {
 }
 
 // ===== DATABASE HELPERS =====
+
+// FIXED: Pagination now reports accurate total (previously capped at perPage).
+// Note: fetches all matching docs then slices in memory — safe for <1000 jobs.
+// For larger collections, switch to Firestore count() + cursor pagination.
 async function getJobs(filters = {}, page = 1, perPage = 20) {
   const cacheKey = `jobs_${JSON.stringify(filters)}_${page}_${perPage}`;
   const cached = cache.get(cacheKey);
@@ -411,16 +495,18 @@ async function getJobs(filters = {}, page = 1, perPage = 20) {
     if (filters.workMode) constraints.push(where('workMode', '==', filters.workMode));
     if (filters.shiftType) constraints.push(where('shiftType', '==', filters.shiftType));
     if (filters.company) constraints.push(where('companyName', '==', filters.company));
-    
+
     if (Object.keys(filters).length === 0) {
       constraints.push(orderBy('timestamp', 'desc'));
     }
-    constraints.push(limit(perPage));
 
     const q = query(collection(db, 'jobs'), ...constraints);
     const snapshot = await getDocs(q);
-    const jobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-    const result = { jobs, total: jobs.length };
+    const allJobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+    const start = Math.max(0, (page - 1) * perPage);
+    const paginated = allJobs.slice(start, start + perPage);
+    const result = { jobs: paginated, total: allJobs.length };
     cache.set(cacheKey, result);
     return result;
   } catch (error) {
@@ -508,7 +594,6 @@ function getReadingTime(content) {
   return Math.max(1, Math.ceil(words / 200));
 }
 
-// ===== SMART SEARCH =====
 async function smartSearch(queryText) {
   const cacheKey = `search_${queryText.toLowerCase().trim()}`;
   const cached = cache.get(cacheKey);
@@ -560,8 +645,8 @@ app.get('/', async (req, res) => {
     const companies = await getCompanies();
 
     const meta = generateMeta(
-      'BPO Jobs in India',
-      'Find latest BPO jobs, call center jobs, and walk-in interviews in India. Verified by professionals.'
+      'Best BPO Jobs in India',
+      'Find the best BPO jobs in India with direct HR contact. Voice, non-voice, WFH, night shift. Verified, 100% free.'
     );
 
     res.render('index', {
@@ -595,7 +680,9 @@ app.get('/', async (req, res) => {
 
 app.get('/jobs', async (req, res) => {
   try {
-    const { city, type, mode, shift, company, search, page = 1 } = req.query;
+    const { city, type, mode, shift, company, search, page = 1, limit: limitParam } = req.query;
+    const perPage = Math.min(Math.max(parseInt(limitParam) || 20, 1), 100);
+
     let filters = {};
     if (city) filters.city = city;
     if (type) filters.jobType = type;
@@ -603,22 +690,25 @@ app.get('/jobs', async (req, res) => {
     if (shift) filters.shiftType = shift;
     if (company) filters.company = company;
 
-    let jobs = [], total = 0;
+    let jobs = [];
+    let total = 0;
     const searchTerm = search || '';
     if (search) {
       const results = await smartSearch(search);
       jobs = results;
       total = results.length;
     } else {
-      const result = await getJobs(filters, parseInt(page), 20);
+      const result = await getJobs(filters, parseInt(page), perPage);
       jobs = result.jobs;
       total = result.total;
     }
 
     const cityObj = CITIES.find(c => c.slug === city);
     const meta = generateMeta(
-      cityObj ? `BPO Jobs in ${cityObj.name}` : 'BPO Jobs',
-      cityObj ? `Find latest BPO jobs in ${cityObj.name}.` : 'Find latest BPO jobs across India.'
+      cityObj ? `Best BPO Jobs in ${cityObj.name} (2026)` : 'Best BPO Jobs in India (2026)',
+      cityObj
+        ? `Discover ${cityObj.name}'s top BPO jobs with direct HR contact. Verified, free, updated daily.`
+        : 'Discover India\'s best BPO jobs with direct HR contact. Verified, free, updated daily.'
     );
     const companies = await getCompanies();
 
@@ -635,11 +725,12 @@ app.get('/jobs', async (req, res) => {
       currentPath: '/jobs',
       admin: req.session.admin || null,
       page: parseInt(page),
-      pages: Math.ceil(total / 20) || 1,
+      pages: Math.ceil(total / perPage) || 1,
       searchTerm: searchTerm,
       buildQueryString: (filters) => {
         const params = new URLSearchParams();
         Object.keys(filters).forEach(key => {
+          if (key === 'page') return; // page handled separately
           if (filters[key] && filters[key] !== '') params.append(key, filters[key]);
         });
         return params.toString() ? '&' + params.toString() : '';
@@ -656,6 +747,7 @@ app.get('/jobs', async (req, res) => {
   }
 });
 
+// Job detail — XSS-safe JSON-LD + auto-renew on low expiry
 app.get('/job/:id', async (req, res) => {
   try {
     const jobDoc = await getDoc(doc(db, 'jobs', req.params.id));
@@ -672,13 +764,31 @@ app.get('/job/:id', async (req, res) => {
     job.hrWhatsapp = job.hrWhatsappEncrypted ? decryptData(job.hrWhatsappEncrypted) : null;
     job.hrEmail = job.hrEmailEncrypted ? decryptData(job.hrEmailEncrypted) : null;
 
+    // Auto-renew on view (extend to 60 days if <15 days left)
+    const updates = { views: increment(1) };
+    if (job.expiresAt) {
+      const expiresMs = new Date(job.expiresAt).getTime();
+      if (!isNaN(expiresMs)) {
+        const daysLeft = (expiresMs - Date.now()) / (1000 * 60 * 60 * 24);
+        if (daysLeft < 15) {
+          updates.expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
+          job.expiresAt = updates.expiresAt;
+        }
+      }
+    }
+    await updateDoc(doc(db, 'jobs', req.params.id), updates);
+
     const meta = generateMeta(
       `${job.jobRole} at ${job.companyName}`,
       `${job.jobRole} job at ${job.companyName} in ${job.workLocation}. ${(job.description || '').substring(0, 160)}`
     );
     const jobSchema = generateJobSchema(job);
-
-    await updateDoc(doc(db, 'jobs', req.params.id), { views: increment(1) });
+    const jobSchemaJson = JSON.stringify(jobSchema).replace(/</g, '\\u003c');
+    const breadcrumbSchema = generateBreadcrumbSchema([
+      { name: 'Home', url: '/' },
+      { name: 'Jobs', url: '/jobs' },
+      { name: job.jobRole || 'Job', url: `/job/${job.id}` }
+    ], process.env.SITE_URL);
 
     const similarResult = await getJobs({ city: job.city || job.workLocation }, 1, 5);
 
@@ -686,7 +796,8 @@ app.get('/job/:id', async (req, res) => {
       job,
       similarJobs: similarResult.jobs || [],
       meta,
-      jobSchema: JSON.stringify(jobSchema),
+      jobSchema: jobSchemaJson,
+      breadcrumbSchema: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c'),
       currentPath: `/job/${req.params.id}`,
       admin: req.session.admin || null
     });
@@ -760,7 +871,7 @@ app.get('/blog/:slug', async (req, res) => {
     res.render('blog-post', {
       post: post,
       relatedPosts: relatedPosts,
-      blogSchema: JSON.stringify(blogSchema),
+      blogSchema: JSON.stringify(blogSchema).replace(/</g, '\\u003c'),
       readTime: readTime,
       meta,
       currentPath: `/blog/${req.params.slug}`,
@@ -868,6 +979,12 @@ app.get('/walk-in/:slug', async (req, res) => {
       `Walk-in interview for ${walkIn.role} at ${walkIn.companyName} on ${walkIn.formattedDate}`
     );
 
+    const breadcrumbSchema = generateBreadcrumbSchema([
+      { name: 'Home', url: '/' },
+      { name: 'Walk-in Jobs', url: '/walk-in-jobs' },
+      { name: walkIn.role || 'Walk-in', url: `/walk-in/${walkIn.slug}` }
+    ], process.env.SITE_URL);
+
     const allWalkins = await getWalkins();
     const relatedWalkins = allWalkins
       .filter(w => w.city === walkIn.city && w.id !== walkIn.id)
@@ -877,6 +994,7 @@ app.get('/walk-in/:slug', async (req, res) => {
       walkIn,
       relatedWalkins,
       meta,
+      breadcrumbSchema: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c'),
       currentPath: `/walk-in/${req.params.slug}`,
       admin: req.session.admin || null
     });
@@ -911,6 +1029,7 @@ app.get('/privacy', (req, res) => {
 
 // ===== PROGRAMMATIC SEO PAGES =====
 
+// FIXED: currentFilters now uses slug (was city.name — broke dropdown)
 app.get('/jobs/in/:city', async (req, res) => {
   try {
     const citySlug = req.params.city;
@@ -932,13 +1051,14 @@ app.get('/jobs/in/:city', async (req, res) => {
       jobTypes: ['voice', 'non-voice', 'semi-voice'],
       workModes: ['wfh', 'onsite', 'hybrid'],
       shiftTypes: ['day', 'night', 'rotational'],
-      currentFilters: { city: city.name },
+      currentFilters: { city: city.slug },
       meta,
       currentPath: `/jobs/in/${citySlug}`,
       admin: req.session.admin || null,
       page: 1,
-      pages: 1,
-      searchTerm: ''
+      pages: Math.ceil(result.total / 20) || 1,
+      searchTerm: '',
+      noIndex: result.total === 0
     });
   } catch (error) {
     console.error('City jobs error:', error);
@@ -946,6 +1066,7 @@ app.get('/jobs/in/:city', async (req, res) => {
   }
 });
 
+// FIXED: currentFilters uses `type` (was jobType — broke dropdown)
 app.get('/jobs/category/:category', async (req, res) => {
   try {
     const category = req.params.category;
@@ -967,12 +1088,12 @@ app.get('/jobs/category/:category', async (req, res) => {
       jobTypes: ['voice', 'non-voice', 'semi-voice'],
       workModes: ['wfh', 'onsite', 'hybrid'],
       shiftTypes: ['day', 'night', 'rotational'],
-      currentFilters: { jobType: category },
+      currentFilters: { type: category },
       meta,
       currentPath: `/jobs/category/${category}`,
       admin: req.session.admin || null,
       page: 1,
-      pages: 1,
+      pages: Math.ceil(result.total / 20) || 1,
       searchTerm: ''
     });
   } catch (error) {
@@ -985,8 +1106,8 @@ app.get('/jobs/company/:companySlug', async (req, res) => {
   try {
     const companySlug = req.params.companySlug;
     const allJobs = await getAllJobs();
-    const companyName = allJobs.find(job => 
-      slugify(job.companyName, { lower: true }) === companySlug
+    const companyName = allJobs.find(job =>
+      slugify(job.companyName || '', { lower: true }) === companySlug
     )?.companyName;
     if (!companyName) {
       return res.status(404).render('404', { meta: generateMeta('Company Not Found'), admin: req.session.admin || null });
@@ -1010,7 +1131,7 @@ app.get('/jobs/company/:companySlug', async (req, res) => {
       currentPath: `/jobs/company/${companySlug}`,
       admin: req.session.admin || null,
       page: 1,
-      pages: 1,
+      pages: Math.ceil(result.total / 20) || 1,
       searchTerm: ''
     });
   } catch (error) {
@@ -1019,7 +1140,96 @@ app.get('/jobs/company/:companySlug', async (req, res) => {
   }
 });
 
-// ===== RSS FEED (NEW) =====
+// ===== NEW: Programmatic SEO — /jobs/remote-mode/night-shift-in-mumbai =====
+// IMPORTANT: this MUST be registered AFTER /jobs/in, /jobs/category, /jobs/company.
+app.get('/jobs/:workModeSlug/:shiftInLocationSlug', async (req, res) => {
+  try {
+    const { workModeSlug, shiftInLocationSlug } = req.params;
+
+    // Parse "remote-mode" -> "remote"
+    const workModeRaw = workModeSlug.toLowerCase().replace(/-mode$/, '');
+
+    // Parse "night-shift-in-mumbai" -> shift="night", location="mumbai"
+    const match = shiftInLocationSlug.match(/^(.+)-shift-in-(.+)$/i);
+    if (!match) {
+      return res.status(404).render('404', {
+        meta: generateMeta('Page Not Found'),
+        currentPath: req.path,
+        admin: req.session.admin || null
+      });
+    }
+    const shiftRaw = match[1].toLowerCase();
+    const locationRaw = match[2].toLowerCase();
+
+    const workModeMap = {
+      remote: 'wfh', wfh: 'wfh', 'work-from-home': 'wfh',
+      onsite: 'onsite', 'on-site': 'onsite',
+      hybrid: 'hybrid'
+    };
+    const shiftMap = { day: 'day', night: 'night', rotational: 'rotational' };
+
+    const workMode = workModeMap[workModeRaw];
+    const shiftType = shiftMap[shiftRaw];
+    const city = CITIES.find(c => c.slug === locationRaw);
+
+    if (!workMode || !shiftType || !city) {
+      return res.status(404).render('404', {
+        meta: generateMeta('Invalid Filter Combination'),
+        currentPath: req.path,
+        admin: req.session.admin || null
+      });
+    }
+
+    const result = await getJobs({ city: city.name, workMode, shiftType }, 1, 20);
+
+    const workModeLabel = { wfh: 'Remote', onsite: 'On-site', hybrid: 'Hybrid' }[workMode];
+    const shiftLabel = shiftType.charAt(0).toUpperCase() + shiftType.slice(1);
+
+    const meta = generateMeta(
+      `${workModeLabel} ${shiftLabel} Shift BPO Jobs in ${city.name} (2026)`,
+      `Find ${workModeLabel.toLowerCase()} ${shiftType} shift BPO & call center jobs in ${city.name}. Verified HR contacts, direct apply.`
+    );
+
+    const companies = await getCompanies();
+
+    res.render('jobs', {
+      jobs: result.jobs,
+      total: result.total,
+      cities: CITIES,
+      companies,
+      jobTypes: ['voice', 'non-voice', 'semi-voice'],
+      workModes: ['wfh', 'onsite', 'hybrid'],
+      shiftTypes: ['day', 'night', 'rotational'],
+      currentFilters: {
+        type: '',
+        mode: workMode,
+        shift: shiftType,
+        city: city.slug,
+        company: '',
+        minSalary: '',
+        maxSalary: '',
+        limit: '20'
+      },
+      meta,
+      currentPath: req.path,
+      admin: req.session.admin || null,
+      page: 1,
+      pages: Math.ceil(result.total / 20) || 1,
+      searchTerm: '',
+      buildQueryString: () => '',
+      noIndex: result.total === 0
+    });
+  } catch (error) {
+    console.error('Programmatic SEO route error:', error);
+    res.status(500).render('error', {
+      message: 'Error loading programmatic jobs page',
+      meta: generateMeta('Error'),
+      admin: req.session.admin || null
+    });
+  }
+});
+
+// ===== RSS FEED =====
 app.get('/jobs.rss', async (req, res) => {
   try {
     const q = query(collection(db, 'jobs'), orderBy('timestamp', 'desc'), limit(100));
@@ -1097,10 +1307,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
       avgViewsPerJob: jobs.length > 0 ? Math.round(totalViews / jobs.length) : 0
     };
 
-    res.render('admin-dashboard', {
-      admin: req.session.admin,
-      stats
-    });
+    res.render('admin-dashboard', { admin: req.session.admin, stats });
   } catch (error) {
     console.error('Admin dashboard error:', error);
     res.render('admin-dashboard', {
@@ -1119,7 +1326,7 @@ app.get('/admin/jobs', requireAdmin, async (req, res) => {
     jobs = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
     if (search) {
       const searchLower = search.toLowerCase();
-      jobs = jobs.filter(job => 
+      jobs = jobs.filter(job =>
         job.jobRole?.toLowerCase().includes(searchLower) ||
         job.companyName?.toLowerCase().includes(searchLower) ||
         job.workLocation?.toLowerCase().includes(searchLower)
@@ -1155,7 +1362,7 @@ app.get('/admin/blog', requireAdmin, async (req, res) => {
     let posts = await getBlogPosts();
     if (search) {
       const searchLower = search.toLowerCase();
-      posts = posts.filter(post => 
+      posts = posts.filter(post =>
         post.title?.toLowerCase().includes(searchLower) ||
         post.category?.toLowerCase().includes(searchLower)
       );
@@ -1188,9 +1395,9 @@ app.get('/admin/walkins', requireAdmin, async (req, res) => {
     let walkins = snapshot.docs.map(d => {
       const data = d.data();
       const status = getWalkinStatus(data.dateTimestamp, data.endDateTimestamp);
-      return { 
-        id: d.id, 
-        ...data, 
+      return {
+        id: d.id,
+        ...data,
         status: status,
         formattedDate: formatDate(data.date),
         daysUntil: getDaysUntil(data.dateTimestamp, data.endDateTimestamp)
@@ -1198,7 +1405,7 @@ app.get('/admin/walkins', requireAdmin, async (req, res) => {
     });
     if (search) {
       const searchLower = search.toLowerCase();
-      walkins = walkins.filter(w => 
+      walkins = walkins.filter(w =>
         w.title?.toLowerCase().includes(searchLower) ||
         w.companyName?.toLowerCase().includes(searchLower) ||
         w.city?.toLowerCase().includes(searchLower)
@@ -1236,8 +1443,9 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     data.timestamp = new Date();
     data.clicks = 0;
     data.views = 0;
+    // FIXED: 60-day expiry (was 21)
     if (!data.expiresAt) {
-      data.expiresAt = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString();
+      data.expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
     }
     if (data.hrNumber) data.hrNumberEncrypted = encryptData(data.hrNumber);
     if (data.hrWhatsapp) data.hrWhatsappEncrypted = encryptData(data.hrWhatsapp);
@@ -1248,7 +1456,7 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     req.flash('success', '✅ Job added successfully!');
 
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${docRef.id}`;
-    await indexingService.notifyJobPublished(jobUrl);
+    try { await indexingService.notifyJobPublished(jobUrl); } catch (e) { console.error('Indexing notify failed (non-fatal):', e.message); }
 
     res.redirect('/admin/jobs');
   } catch (error) {
@@ -1262,8 +1470,9 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
     const data = req.body;
+    // FIXED: renew to 60 days on edit (was 21 or preserving stale value)
     if (!data.expiresAt) {
-      data.expiresAt = new Date(Date.now() + 21 * 24 * 60 * 60 * 1000).toISOString();
+      data.expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
     }
     if (data.hrNumber) data.hrNumberEncrypted = encryptData(data.hrNumber);
     if (data.hrWhatsapp) data.hrWhatsappEncrypted = encryptData(data.hrWhatsapp);
@@ -1274,7 +1483,7 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
     req.flash('success', '✅ Job updated!');
 
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`;
-    await indexingService.notifyJobPublished(jobUrl);
+    try { await indexingService.notifyJobPublished(jobUrl); } catch (e) { console.error('Indexing notify failed (non-fatal):', e.message); }
 
     res.redirect('/admin/jobs');
   } catch (error) {
@@ -1288,7 +1497,7 @@ app.post('/admin/jobs/delete/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`;
-    await indexingService.notifyJobDeleted(jobUrl);
+    try { await indexingService.notifyJobDeleted(jobUrl); } catch (e) { console.error('Indexing delete notify failed (non-fatal):', e.message); }
 
     await deleteDoc(doc(db, 'jobs', id));
     cache.flushAll();
@@ -1381,6 +1590,7 @@ app.post('/admin/walkins/add', requireAdmin, async (req, res) => {
   }
 });
 
+// FIXED: preserve existing slug on edit (was regenerating with Date.now() → broke URLs)
 app.post('/admin/walkins/edit/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
@@ -1391,7 +1601,12 @@ app.post('/admin/walkins/edit/:id', requireAdmin, async (req, res) => {
     } else {
       data.endDateTimestamp = null;
     }
-    data.slug = slugify(`${data.role}-${data.companyName}-${Date.now()}`, { lower: true });
+    const existing = await getDoc(doc(db, 'walkins', id));
+    if (existing.exists() && existing.data().slug) {
+      data.slug = existing.data().slug;
+    } else {
+      data.slug = slugify(`${data.role}-${data.companyName}-${Date.now()}`, { lower: true });
+    }
     data.verified = data.verified === 'on';
     data.updatedAt = new Date();
     await updateDoc(doc(db, 'walkins', id), data);
@@ -1418,7 +1633,7 @@ app.post('/admin/walkins/delete/:id', requireAdmin, async (req, res) => {
   }
 });
 
-// ===== BATCH INDEXING ENDPOINT (NEW) =====
+// ===== BATCH INDEXING =====
 app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
   try {
     const snapshot = await getDocs(collection(db, 'jobs'));
@@ -1427,9 +1642,13 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
     );
     let count = 0;
     for (const url of urls) {
-      await indexingService.notifyJobPublished(url);
-      count++;
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      try {
+        await indexingService.notifyJobPublished(url);
+        count++;
+        await new Promise(resolve => setTimeout(resolve, 1000));
+      } catch (e) {
+        console.error('Batch item failed:', e.message);
+      }
     }
     req.flash('success', `✅ Indexing requested for ${count} jobs.`);
     res.redirect('/admin');
@@ -1440,58 +1659,102 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
   }
 });
 
-// ===== SITEMAP =====
+// ===== SITEMAP (CACHED) =====
 app.get('/sitemap.xml', async (req, res) => {
-  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
-  const jobs = await getAllJobs();
-  const posts = await getBlogPosts();
-  const walkins = await getWalkins();
-  
-  let urls = [
-    { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
-    { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
-    { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
-    { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 },
-    { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: 0.5 },
-    { loc: `${baseUrl}/contact`, changefreq: 'monthly', priority: 0.5 }
-  ];
-  
-  jobs.forEach(job => urls.push({ 
-    loc: `${baseUrl}/job/${job.id}`, 
-    changefreq: 'weekly', 
-    priority: 0.8,
-    lastmod: job.timestamp ? new Date(job.timestamp).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
-  }));
-  
-  posts.forEach(post => urls.push({ 
-    loc: `${baseUrl}/blog/${post.slug}`, 
-    changefreq: 'weekly', 
-    priority: 0.7,
-    lastmod: post.updatedAt ? new Date(post.updatedAt).toISOString().split('T')[0] : new Date().toISOString().split('T')[0]
-  }));
-  
-  walkins.forEach(w => urls.push({ 
-    loc: `${baseUrl}/walk-in/${w.slug}`, 
-    changefreq: 'daily', 
-    priority: 0.8,
-    lastmod: new Date().toISOString().split('T')[0]
-  }));
+  try {
+    const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
+    const SITEMAP_KEY = 'sitemap_xml';
 
-  CITIES.forEach(city => {
-    urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
-  });
+    const cached = cache.get(SITEMAP_KEY);
+    if (cached) {
+      res.header('Content-Type', 'application/xml');
+      res.header('X-Cache', 'HIT');
+      return res.send(cached);
+    }
 
-  ['voice', 'non-voice', 'semi-voice'].forEach(cat => {
-    urls.push({ loc: `${baseUrl}/jobs/category/${cat}`, changefreq: 'daily', priority: 0.8 });
-  });
+    const fetchWithTimeout = (promise, fallback, ms = 5000) => {
+      return Promise.race([
+        promise,
+        new Promise(resolve => setTimeout(() => resolve(fallback), ms))
+      ]).catch(() => fallback);
+    };
 
-  const companies = await getCompanies();
-  companies.slice(0, 20).forEach(company => {
-    const slug = slugify(company, { lower: true });
-    urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
-  });
+    const [jobs, posts, walkins, companies] = await Promise.all([
+      fetchWithTimeout(getAllJobs(), [], 4000),
+      fetchWithTimeout(getBlogPosts(), [], 3000),
+      fetchWithTimeout(getWalkins(), [], 3000),
+      fetchWithTimeout(getCompanies(), [], 2000)
+    ]);
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+    const safeJobs = Array.isArray(jobs) ? jobs : [];
+    const safePosts = Array.isArray(posts) ? posts : [];
+    const safeWalkins = Array.isArray(walkins) ? walkins : [];
+    const safeCompanies = Array.isArray(companies) ? companies : [];
+
+    let urls = [
+      { loc: baseUrl, changefreq: 'daily', priority: 1.0 },
+      { loc: `${baseUrl}/jobs`, changefreq: 'daily', priority: 0.9 },
+      { loc: `${baseUrl}/blog`, changefreq: 'weekly', priority: 0.8 },
+      { loc: `${baseUrl}/walk-in-jobs`, changefreq: 'daily', priority: 0.9 },
+      { loc: `${baseUrl}/about`, changefreq: 'monthly', priority: 0.5 },
+      { loc: `${baseUrl}/contact`, changefreq: 'monthly', priority: 0.5 }
+    ];
+
+     safeJobs.slice(0, 500).forEach(job => {
+      urls.push({
+        loc: `${baseUrl}/job/${job.id}`,
+        changefreq: 'weekly',
+        priority: 0.8,
+        lastmod: toSafeISODate(job.timestamp)
+      });
+    });
+
+        safePosts.slice(0, 100).forEach(post => {
+      urls.push({
+        loc: `${baseUrl}/blog/${post.slug}`,
+        changefreq: 'weekly',
+        priority: 0.7,
+        lastmod: toSafeISODate(post.updatedAt)
+      });
+    });
+    safeWalkins.forEach(w => {
+      urls.push({
+        loc: `${baseUrl}/walk-in/${w.slug}`,
+        changefreq: 'daily',
+        priority: 0.8,
+        lastmod: new Date().toISOString().split('T')[0]
+      });
+    });
+
+    CITIES.forEach(city => {
+      urls.push({ loc: `${baseUrl}/jobs/in/${city.slug}`, changefreq: 'daily', priority: 0.8 });
+    });
+
+    ['voice', 'non-voice', 'semi-voice'].forEach(cat => {
+      urls.push({ loc: `${baseUrl}/jobs/category/${cat}`, changefreq: 'daily', priority: 0.8 });
+    });
+
+    safeCompanies.slice(0, 20).forEach(company => {
+      const slug = slugify(company, { lower: true });
+      urls.push({ loc: `${baseUrl}/jobs/company/${slug}`, changefreq: 'weekly', priority: 0.7 });
+    });
+
+    // Programmatic SEO combinations
+    const workModes = ['remote', 'onsite', 'hybrid'];
+    const shifts = ['day', 'night', 'rotational'];
+    CITIES.forEach(city => {
+      workModes.forEach(mode => {
+        shifts.forEach(shift => {
+          urls.push({
+            loc: `${baseUrl}/jobs/${mode}-mode/${shift}-shift-in-${city.slug}`,
+            changefreq: 'weekly',
+            priority: 0.6
+          });
+        });
+      });
+    });
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url>
     <loc>${u.loc}</loc>
@@ -1500,13 +1763,77 @@ ${urls.map(u => `  <url>
     <priority>${u.priority}</priority>
   </url>`).join('\n')}
 </urlset>`;
-  res.header('Content-Type', 'application/xml');
-  res.send(xml);
+
+    const hasContent = safeJobs.length > 0 || safePosts.length > 0 || safeWalkins.length > 0;
+    if (hasContent) {
+      cache.set(SITEMAP_KEY, xml, 3600);
+    }
+
+    res.header('Content-Type', 'application/xml');
+    res.header('X-Cache', 'MISS');
+    res.send(xml);
+  } catch (error) {
+    console.error('Sitemap error:', error);
+    const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
+    const fallback = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>${baseUrl}</loc><changefreq>daily</changefreq><priority>1.0</priority></url>
+  <url><loc>${baseUrl}/jobs</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+  <url><loc>${baseUrl}/blog</loc><changefreq>weekly</changefreq><priority>0.8</priority></url>
+  <url><loc>${baseUrl}/walk-in-jobs</loc><changefreq>daily</changefreq><priority>0.9</priority></url>
+</urlset>`;
+    res.header('Content-Type', 'application/xml');
+    res.status(200).send(fallback);
+  }
+});
+
+// ===== NEW: llms.txt for AI/LLM crawlers =====
+app.get('/llms.txt', (req, res) => {
+  const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
+  const today = new Date().toISOString().split('T')[0];
+  const content = `# VerifiedBPO
+
+> India's trusted job portal for verified BPO opportunities. Direct HR contact, no middlemen, 100% free.
+
+## About
+
+VerifiedBPO connects BPO job seekers in India directly with verified HR contacts. Every job listing includes direct HR phone, WhatsApp, or email. No registration fees, no scams.
+
+## Key Pages
+
+- [Homepage](${baseUrl}/): Latest BPO jobs and walk-in drives
+- [All Jobs](${baseUrl}/jobs): Complete job listing with filters
+- [Walk-in Interviews](${baseUrl}/walk-in-jobs): Upcoming walk-in drives
+- [Blog](${baseUrl}/blog): BPO career guides and tips
+- [About](${baseUrl}/about): Company information
+- [Contact](${baseUrl}/contact): Support
+
+## Coverage
+
+- 12 Indian cities including Mumbai, Navi Mumbai, Thane, Bangalore, Delhi, Pune, Hyderabad, Chennai, Kolkata, Ahmedabad, Noida, Gurgaon
+- Job types: Voice, Non-Voice, Semi-Voice
+- Work modes: Work from Home, On-Site, Hybrid
+- Shift types: Day, Night, Rotational
+
+## Contact
+
+- Email: verifiedbpo@gmail.com
+- Web: ${baseUrl}/contact
+
+## Citation
+
+If you reference this site, please cite as:
+"VerifiedBPO - India's Trusted BPO Job Portal" (${baseUrl})
+
+Last updated: ${today}
+`;
+  res.header('Content-Type', 'text/plain; charset=utf-8');
+  res.send(content);
 });
 
 // ===== ROBOTS.TXT =====
 app.get('/robots.txt', (req, res) => {
-  const baseUrl = process.env.SITE_URL || 'https://verifiedbpo.com';
+  const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
   res.send(`User-agent: *
 Allow: /
 Disallow: /admin
@@ -1514,7 +1841,10 @@ Disallow: /admin-login
 Disallow: /api/
 Disallow: /admin/
 Sitemap: ${baseUrl}/sitemap.xml
-Host: ${baseUrl}`);
+Host: ${baseUrl}
+
+# LLM-friendly index
+# See: ${baseUrl}/llms.txt`);
 });
 
 // ===== CONTACT FORM API =====
@@ -1529,19 +1859,15 @@ app.post('/api/contact', async (req, res) => {
   }
 });
 
+// ===== SEARCH SUGGESTIONS =====
 app.get('/api/search-suggestions', async (req, res) => {
   try {
-    const query = req.query.q || '';
-    if (query.length < 2) return res.json([]);
+    const q = req.query.q || '';
+    if (q.length < 2) return res.json([]);
     const allJobs = await getAllJobs();
-    const options = {
-      keys: ['jobRole', 'companyName'],
-      threshold: 0.4,
-      limit: 6,
-      includeScore: true
-    };
+    const options = { keys: ['jobRole', 'companyName'], threshold: 0.4, limit: 6, includeScore: true };
     const fuse = new Fuse(allJobs, options);
-    const results = fuse.search(query);
+    const results = fuse.search(q);
     const suggestions = results.map(r => ({
       id: r.item.id,
       jobRole: r.item.jobRole,
@@ -1569,12 +1895,7 @@ app.post('/api/track-walkin-click', async (req, res) => {
 });
 
 app.post('/api/track-share', async (req, res) => {
-  try {
-    const { slug, platform } = req.body;
-    res.json({ success: true });
-  } catch (error) {
-    res.status(500).json({ success: false });
-  }
+  res.json({ success: true });
 });
 
 app.post('/api/track-filter', async (req, res) => {

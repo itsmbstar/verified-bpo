@@ -324,22 +324,17 @@
   (function() {
     'use strict';
 
-    // Search functionality
-   window.searchJobs = function() {
-  const searchTerm = document.getElementById('searchInput').value.trim();
-  if (searchTerm === '') return;
-  window.location.href = '/jobs?search=' + encodeURIComponent(searchTerm);
-};
+      // Search functionality
+    window.searchJobs = function() {
+      const searchTerm = document.getElementById('searchInput').value.trim();
+      if (searchTerm === '') return;
+      window.location.href = '/jobs?search=' + encodeURIComponent(searchTerm);
+    };
 
-document.getElementById('searchInput').addEventListener('keypress', function(e) {
-  if (e.key === 'Enter') window.searchJobs();
-});
-
-    // Enter key for search
+    // Enter key triggers search (single listener)
     document.getElementById('searchInput').addEventListener('keypress', function(e) {
       if (e.key === 'Enter') window.searchJobs();
     });
-
     // Filter jobs
     window.filterJobs = function() {
       const voiceType = document.getElementById('voiceType').value;
