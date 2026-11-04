@@ -179,7 +179,7 @@
                 <div class="hr-contact-icon"><i class="fab fa-whatsapp"></i></div>
                 <div class="hr-contact-info">
                   <p class="hr-contact-label">WhatsApp</p>
-                  <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="hr-contact-btn btn-whatsapp">
+                                    <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="hr-contact-btn btn-whatsapp" onclick="trackClick('whatsapp')">
                     <i class="fab fa-whatsapp"></i> Message on WhatsApp
                   </a>
                 </div>
@@ -205,7 +205,7 @@
               <div class="hr-contact-item" style="grid-column: 1 / -1; text-align: center;">
                 <div class="hr-contact-info">
                   <p class="hr-contact-label">Apply Online</p>
-                  <a href="<%= job.applyLink %>" target="_blank" rel="noopener" class="hr-contact-btn btn-apply">
+                                   <a href="<%= job.applyLink %>" target="_blank" rel="noopener" class="hr-contact-btn btn-apply" onclick="trackClick('apply')">
                     <i class="fas fa-external-link-alt"></i> Apply Now
                   </a>
                 </div>
@@ -273,10 +273,26 @@
 <%- include('partials/footer') %>
 
 <script>
-  (function() {
+    (function() {
     'use strict';
 
+    // ===== Analytics click tracking helper =====
+    window.trackClick = function(action) {
+      try {
+        fetch('/api/track-event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'job_click',
+            jobId: '<%= job.id %>',
+            action: action
+          })
+        }).catch(function() {});
+      } catch (e) {}
+    };
+
     window.shareJob = function() {
+      trackClick('share');
       const title = '<%= job.jobRole %> at <%= job.companyName %>';
       const text = 'Check out this BPO job: <%= job.jobRole %> at <%= job.companyName %>';
       const url = window.location.href;
@@ -307,12 +323,14 @@
     };
 
     window.callHR = function(phoneNumber) {
+      trackClick('call');
       if (confirm('Call HR at ' + phoneNumber + '?')) {
         window.location.href = 'tel:' + phoneNumber;
       }
     };
 
     window.emailHR = function(email, subject, body) {
+      trackClick('email');
       window.location.href = 'mailto:' + email + '?subject=' + subject + '&body=' + body;
     };
 

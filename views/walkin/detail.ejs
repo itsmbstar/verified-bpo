@@ -150,28 +150,28 @@
                 const whatsappMsg = `Hi, I'm interested in the ${walkIn.role} position at ${walkIn.companyName}. Can you share more details about the walk-in?`;
                 const whatsappUrl = `https://wa.me/${walkIn.whatsappNumber.replace(/\D/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
               %>
-                <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="btn btn-success">
+                               <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="btn btn-success" data-track="whatsapp">
                   <i class="fab fa-whatsapp"></i> WhatsApp HR
                 </a>
               <% } %>
 
-              <% if (walkIn.contactPhone) { %>
-                <a href="tel:<%= walkIn.contactPhone %>" class="btn btn-primary">
+                           <% if (walkIn.contactPhone) { %>
+                <a href="tel:<%= walkIn.contactPhone %>" class="btn btn-primary" data-track="call">
                   <i class="fas fa-phone-alt"></i> Call HR
                 </a>
               <% } %>
 
               <% if (walkIn.contactEmail) { %>
-                <a href="mailto:<%= walkIn.contactEmail %>?subject=Interest in <%= walkIn.role %> position&body=Hi <%= walkIn.contactName %>,%0A%0AI am interested in the <%= walkIn.role %> position at <%= walkIn.companyName %>.%0A%0AThanks" class="btn btn-secondary">
+                              <a href="mailto:<%= walkIn.contactEmail %>?subject=Interest in <%= walkIn.role %> position&body=Hi <%= walkIn.contactName %>,%0A%0AI am interested in the <%= walkIn.role %> position at <%= walkIn.companyName %>.%0A%0AThanks" class="btn btn-secondary" data-track="email">
                   <i class="fas fa-envelope"></i> Email HR
                 </a>
               <% } %>
 
-              <button onclick="shareWalkin('<%= walkIn.title %>', '<%= walkIn.slug %>')" class="btn btn-outline">
+                            <button onclick="shareWalkin('<%= walkIn.title %>', '<%= walkIn.slug %>')" class="btn btn-outline" data-track="share">
                 <i class="fas fa-share-alt"></i> Share
               </button>
 
-              <button onclick="addToCalendar()" class="btn btn-outline">
+              <button onclick="addToCalendar()" class="btn btn-outline" data-track="calendar">
                 <i class="fas fa-calendar-plus"></i> Add to Calendar
               </button>
             </div>
@@ -209,9 +209,9 @@
               <h3><i class="fas fa-file-alt"></i> Documents to Bring</h3>
               <p><%= walkIn.documents || 'Not specified' %></p>
             </div>
-            <div class="detail-card">
+                        <div class="detail-card">
               <h3><i class="fas fa-calendar-plus"></i> Add to Calendar</h3>
-              <button onclick="addToCalendar()" class="btn btn-secondary btn-sm btn-block">
+              <button onclick="addToCalendar()" class="btn btn-secondary btn-sm btn-block" data-track="calendar">
                 <i class="fas fa-calendar-plus"></i> Download .ics
               </button>
               <p class="calendar-help">Import into Google Calendar, Outlook, or Apple Calendar</p>
@@ -324,7 +324,7 @@
         <div class="share-card">
           <h3><i class="fas fa-share-alt"></i> Help Your Friends</h3>
           <p>Share this walk-in opportunity with your network</p>
-          <button onclick="shareWalkin('<%= walkIn.title %>', '<%= walkIn.slug %>')" class="btn btn-primary btn-block">
+                   <button onclick="shareWalkin('<%= walkIn.title %>', '<%= walkIn.slug %>')" class="btn btn-primary btn-block" data-track="share">
             <i class="fas fa-share-alt"></i> Share This Walk-in
           </button>
         </div>
@@ -459,26 +459,25 @@ const date = '<%= walkIn.dateTimestamp %>';
       }, 3000);
     }
 
-    // ===== TRACK CLICKS =====
-    document.querySelectorAll('.walkin-actions a, .walkin-actions button').forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        let action = 'other';
-        if (this.href && this.href.includes('wa.me')) action = 'whatsapp';
-        else if (this.href && this.href.includes('tel:')) action = 'call';
-        else if (this.href && this.href.includes('mailto:')) action = 'email';
-        else if (this.textContent.includes('Share')) action = 'share';
-        else if (this.textContent.includes('Calendar')) action = 'calendar';
+        // ===== TRACK CLICKS (uses data-track attr on buttons) =====
+    document.querySelectorAll('[data-track]').forEach(function(el) {
+      el.addEventListener('click', function() {
+        const action = this.getAttribute('data-track');
+        if (!action) return;
         try {
-          fetch('/api/track-walkin-click', {
+          fetch('/api/track-event', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ slug: '<%= walkIn.slug %>', action: action })
+            body: JSON.stringify({
+              type: 'walkin_click',
+              walkinId: '<%= walkIn.id %>',
+              action: action
+            })
           }).catch(function() {});
         } catch (e) {}
       });
     });
-
-  })();
+    
 </script>
 
 <!-- ========================================

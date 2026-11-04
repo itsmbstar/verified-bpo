@@ -1,4 +1,4 @@
-<%- include('partials/head', { 
+<%- include('partials/head', {
   title: 'Manage Jobs - Admin | VerifiedBPO',
   description: 'Admin panel to manage job listings',
   noIndex: true,
@@ -7,10 +7,38 @@
 
 <%- include('partials/navbar') %>
 
+<%
+  const safeJobs = (typeof jobs !== 'undefined' && Array.isArray(jobs)) ? jobs : [];
+  const nowMs = Date.now();
+  const computeStatus = (job) => {
+    if (!job.expiresAt) return { label: 'No expiry', cls: 'exp-none' };
+    const exp = new Date(job.expiresAt).getTime();
+    if (isNaN(exp)) return { label: 'Invalid date', cls: 'exp-none' };
+    const daysLeft = Math.ceil((exp - nowMs) / (1000 * 60 * 60 * 24));
+    if (daysLeft < 0) return { label: 'Expired', cls: 'exp-expired' };
+    if (daysLeft <= 7) return { label: daysLeft + 'd left', cls: 'exp-warning' };
+    if (daysLeft <= 30) return { label: daysLeft + 'd left', cls: 'exp-ok' };
+    return { label: daysLeft + 'd left', cls: 'exp-fresh' };
+  };
+  const metricsOf = (job) => {
+    const m = job.metrics || {};
+    return {
+      views: job.views || 0,
+      whatsapp: m.whatsapp || 0,
+      call: m.call || 0,
+      email: m.email || 0,
+      apply: m.apply || 0,
+      share: m.share || 0,
+      totalClicks: (m.whatsapp || 0) + (m.call || 0) + (m.email || 0) + (m.apply || 0)
+    };
+  };
+%>
+
 <main>
   <section class="section">
     <div class="container">
-      <!-- Flash Messages -->
+
+      <!-- Flash messages -->
       <% if (flash && flash.success) { %>
         <div class="alert alert-success"><%- flash.success %></div>
       <% } %>
@@ -18,34 +46,75 @@
         <div class="alert alert-error"><%- flash.error %></div>
       <% } %>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-        <h1 style="font-size: 24px; font-weight: 700;">Manage Jobs (<%= jobs ? jobs.length : 0 %>)</h1>
-        <a href="/admin/jobs/add" class="btn btn-primary">+ Add Job</a>
+      <!-- Header -->
+      <div class="jobs-header">
+        <div>
+          <h1>Manage Jobs <span class="count-badge"><%= safeJobs.length %></span></h1>
+          <p class="jobs-subtitle">Track performance, edit, or bulk-delete job listings</p>
+        </div>
+        <div class="jobs-header-actions">
+          <a href="/admin/analytics/jobs" class="btn btn-secondary">📊 Analytics</a>
+          <a href="/admin/jobs/add" class="btn btn-primary">+ Add Job</a>
+        </div>
       </div>
 
-      <% if (jobs && jobs.length > 0) { %>
-        <div style="overflow-x: auto;">
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+      <!-- Search + filter bar -->
+      <form method="GET" action="/admin/jobs" class="jobs-filter-bar">
+        <div class="filter-input-group">
+          <i class="fas fa-search"></i>
+          <input type="text" name="search" value="<%= typeof search !== 'undefined' && search ? search : '' %>" placeholder="Search by job role, company, or location..." class="filter-input">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        <% if (typeof search !== 'undefined' && search) { %>
+          <a href="/admin/jobs" class="btn btn-secondary btn-sm">Clear</a>
+        <% } %>
+        <a href="/admin/analytics/jobs" class="btn btn-secondary btn-sm" title="See this week's top performers">🏆 Top Performers</a>
+      </form>
+
+      <!-- Jobs table -->
+      <% if (safeJobs.length > 0) { %>
+        <div class="table-container">
+          <table class="jobs-table" id="jobsTable">
             <thead>
-              <tr style="background: #F3F4F6; border-bottom: 2px solid #D1D5DB;">
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Job Role</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Company</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Location</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Views</th>
-                <th style="padding: 12px; text-align: center; font-weight: 600;">Action</th>
+              <tr>
+                <th class="th-checkbox">
+                  <input type="checkbox" id="selectAll" title="Select all">
+                </th>
+                <th class="sortable" data-sort="text" data-col="0">Job Role <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="text" data-col="1">Company <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="text" data-col="2">Location <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="3">Views <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="4">WhatsApp <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="5">Calls <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="6">Apply <i class="fas fa-sort"></i></th>
+                <th>Expiry</th>
+                <th class="th-actions">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <% jobs.forEach(job => { %>
-                <tr style="border-bottom: 1px solid #E5E7EB;">
-                  <td style="padding: 12px;"><strong><%= job.jobRole %></strong></td>
-                  <td style="padding: 12px; color: #6B7280;"><%= job.companyName %></td>
-                  <td style="padding: 12px; color: #6B7280;"><%= job.workLocation %></td>
-                  <td style="padding: 12px; color: #0066CC; font-weight: 600;"><%= job.views || 0 %></td>
-                  <td style="padding: 12px; text-align: center;">
-                    <a href="/admin/jobs/edit/<%= job.id %>" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px;">Edit</a>
-                    <form method="POST" action="/admin/jobs/delete/<%= job.id %>" style="display:inline;" onsubmit="return confirm('Delete this job?')">
-                      <button type="submit" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px; background: #FEE2E2; color: #991B1B; border-color: #FECACA;">Delete</button>
+              <% safeJobs.forEach(function(job) {
+                const m = metricsOf(job);
+                const status = computeStatus(job);
+              %>
+                <tr data-id="<%= job.id %>">
+                  <td class="td-checkbox">
+                    <input type="checkbox" class="row-checkbox" value="<%= job.id %>" data-role="<%= job.jobRole %>">
+                  </td>
+                  <td>
+                    <a href="/job/<%= job.id %>" target="_blank" class="job-link"><%= job.jobRole %></a>
+                    <% if (job.verified) { %><span class="verified-dot" title="Verified">✓</span><% } %>
+                  </td>
+                  <td class="td-muted"><%= job.companyName || '—' %></td>
+                  <td class="td-muted"><%= job.workLocation || '—' %></td>
+                  <td class="td-num"><%= m.views %></td>
+                  <td class="td-num"><%= m.whatsapp %></td>
+                  <td class="td-num"><%= m.call %></td>
+                  <td class="td-num"><%= m.apply %></td>
+                  <td><span class="exp-badge <%= status.cls %>"><%= status.label %></span></td>
+                  <td class="td-actions">
+                    <a href="/admin/jobs/edit/<%= job.id %>" class="btn-action btn-edit" title="Edit">✏️</a>
+                    <form method="POST" action="/admin/jobs/delete/<%= job.id %>" style="display:inline;" onsubmit="return confirm('Delete this job? This cannot be undone.')">
+                      <button type="submit" class="btn-action btn-delete" title="Delete">🗑️</button>
                     </form>
                   </td>
                 </tr>
@@ -54,19 +123,419 @@
           </table>
         </div>
       <% } else { %>
-        <div style="text-align: center; padding: 40px; color: #6B7280;">
-          <p style="font-size: 16px;">No jobs posted yet. <a href="/admin/jobs/add" style="color: #0066CC; font-weight: 600;">Post your first job</a></p>
+        <div class="empty-state">
+          <i class="fas fa-briefcase fa-3x"></i>
+          <h3>No jobs found</h3>
+          <p><% if (typeof search !== 'undefined' && search) { %>No matches for "<strong><%= search %></strong>". <a href="/admin/jobs">Clear search</a>.<% } else { %>Post your first job to get started.<% } %></p>
+          <a href="/admin/jobs/add" class="btn btn-primary">+ Add Job</a>
         </div>
       <% } %>
+
     </div>
   </section>
 </main>
 
+<!-- Bulk action bar (hidden until selection) -->
+<div class="bulk-bar" id="bulkBar" hidden>
+  <div class="bulk-info">
+    <strong><span id="bulkCount">0</span></strong> selected
+  </div>
+  <div class="bulk-actions">
+    <button type="button" class="bulk-btn bulk-btn-extend" id="bulkExtendBtn" title="Extend 60 days">
+      ⏳ Extend 60 days
+    </button>
+    <button type="button" class="bulk-btn bulk-btn-verify" id="bulkVerifyBtn" title="Mark as verified">
+      ✓ Verify
+    </button>
+    <button type="button" class="bulk-btn bulk-btn-delete" id="bulkDeleteBtn">
+      🗑️ Delete
+    </button>
+    <button type="button" class="bulk-btn bulk-btn-cancel" id="bulkCancelBtn">
+      ✕ Cancel
+    </button>
+  </div>
+</div>
+
 <%- include('partials/footer') %>
 
-<!-- inline styles for alerts (already in style.css, but adding for safety) -->
 <style>
-  .alert { padding: 12px 16px; border-radius: 4px; margin-bottom: 16px; }
+  .alert { padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
   .alert-success { background: #DCFCE7; color: #166534; border-left: 4px solid #16A34A; }
   .alert-error { background: #FEE2E2; color: #991B1B; border-left: 4px solid #DC2626; }
+
+  .jobs-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .jobs-header h1 { font-size: 24px; font-weight: 700; color: #0F172A; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  .count-badge { background: #EFF6FF; color: #0066CC; font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 12px; }
+  .jobs-subtitle { font-size: 13px; color: #64748B; margin: 0; }
+  .jobs-header-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+  .jobs-filter-bar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 16px;
+    flex-wrap: wrap;
+  }
+  .filter-input-group {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    align-items: center;
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 0 12px;
+  }
+  .filter-input-group:focus-within { border-color: #0066CC; box-shadow: 0 0 0 3px rgba(0,102,204,0.1); }
+  .filter-input-group i { color: #94A3B8; font-size: 13px; }
+  .filter-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    padding: 10px 8px;
+    font-size: 14px;
+    background: transparent;
+  }
+
+  .table-container {
+    overflow-x: auto;
+    background: white;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+  }
+  .jobs-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 900px; }
+  .jobs-table thead tr { background: #F8FAFC; border-bottom: 2px solid #E2E8F0; }
+  .jobs-table thead th {
+    padding: 12px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748B;
+    white-space: nowrap;
+  }
+  .jobs-table thead th.sortable { cursor: pointer; user-select: none; }
+  .jobs-table thead th.sortable:hover { color: #0066CC; background: #EFF6FF; }
+  .jobs-table thead th.sortable i { font-size: 10px; opacity: 0.4; margin-left: 4px; }
+  .jobs-table thead th.sorted-asc i,
+  .jobs-table thead th.sorted-desc i { opacity: 1; color: #0066CC; }
+  .jobs-table thead th.sorted-asc i::before { content: '\f0de'; }
+  .jobs-table thead th.sorted-desc i::before { content: '\f0dd'; }
+
+  .jobs-table tbody tr { border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease; }
+  .jobs-table tbody tr:hover { background: #F8FAFC; }
+  .jobs-table tbody tr.row-selected { background: #EFF6FF; }
+  .jobs-table tbody td { padding: 12px; vertical-align: middle; }
+
+  .th-checkbox, .td-checkbox { width: 36px; text-align: center; padding: 0 0 0 12px !important; }
+  .row-checkbox, #selectAll { width: 16px; height: 16px; cursor: pointer; }
+
+  .job-link { color: #0F172A; text-decoration: none; font-weight: 600; font-size: 13px; }
+  .job-link:hover { color: #0066CC; text-decoration: underline; }
+  .verified-dot {
+    display: inline-block;
+    margin-left: 6px;
+    background: #DCFCE7;
+    color: #166534;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    text-align: center;
+    font-size: 10px;
+    line-height: 16px;
+    font-weight: 700;
+    vertical-align: middle;
+  }
+  .td-muted { color: #64748B; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .td-num { color: #0F172A; font-weight: 600; text-align: left; font-variant-numeric: tabular-nums; }
+
+  .exp-badge { display: inline-block; padding: 3px 8px; border-radius: 12px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .exp-expired { background: #FEE2E2; color: #991B1B; }
+  .exp-warning { background: #FEF3C7; color: #92400E; }
+  .exp-ok { background: #DBEAFE; color: #1E40AF; }
+  .exp-fresh { background: #DCFCE7; color: #166534; }
+  .exp-none { background: #F1F5F9; color: #64748B; }
+
+  .th-actions, .td-actions { text-align: right; padding-right: 16px !important; white-space: nowrap; }
+  .btn-action {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    text-decoration: none;
+    margin-left: 4px;
+    transition: all 0.15s ease;
+  }
+  .btn-action:hover { background: #EFF6FF; border-color: #0066CC; }
+  .btn-delete:hover { background: #FEE2E2; border-color: #DC2626; }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    background: white;
+    border-radius: 10px;
+    border: 2px dashed #E2E8F0;
+    color: #64748B;
+  }
+  .empty-state i { color: #94A3B8; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 18px; color: #0F172A; margin: 0 0 8px; }
+  .empty-state p { margin: 0 0 20px; font-size: 14px; }
+  .empty-state a { color: #0066CC; text-decoration: none; font-weight: 600; }
+
+  /* ===== BULK ACTION BAR ===== */
+  .bulk-bar {
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #0F172A;
+    color: white;
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    z-index: 9000;
+    max-width: calc(100vw - 40px);
+    flex-wrap: wrap;
+  }
+  .bulk-bar[hidden] { display: none; }
+  .bulk-info { font-size: 13px; color: rgba(255,255,255,0.85); white-space: nowrap; }
+  .bulk-info strong { color: white; font-size: 15px; }
+  .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .bulk-btn {
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+  .bulk-btn-delete { background: #DC2626; color: white; }
+  .bulk-btn-delete:hover:not(:disabled) { background: #B91C1C; }
+  .bulk-btn-extend { background: #F59E0B; color: white; }
+  .bulk-btn-extend:hover:not(:disabled) { background: #D97706; }
+  .bulk-btn-verify { background: #10B981; color: white; }
+  .bulk-btn-verify:hover:not(:disabled) { background: #059669; }
+  .bulk-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+  .bulk-btn-cancel { background: transparent; color: rgba(255,255,255,0.75); border: 1px solid rgba(255,255,255,0.2); }
+  .bulk-btn-cancel:hover:not(:disabled) { background: rgba(255,255,255,0.1); color: white; }
+
+  .row-checkbox:disabled, #selectAll:disabled { cursor: not-allowed; opacity: 0.5; }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 768px) {
+    .jobs-header { flex-direction: column; align-items: stretch; }
+    .jobs-header-actions { width: 100%; }
+    .jobs-header-actions .btn { flex: 1; justify-content: center; }
+    .bulk-bar { bottom: 12px; padding: 10px 12px; gap: 10px; width: calc(100vw - 24px); }
+    .bulk-info { width: 100%; text-align: center; }
+    .bulk-actions { width: 100%; justify-content: center; }
+    .bulk-btn { padding: 7px 12px; font-size: 12px; }
+  }
 </style>
+
+<script>
+(function () {
+  'use strict';
+
+  const selectAll = document.getElementById('selectAll');
+  const checkboxes = Array.from(document.querySelectorAll('.row-checkbox'));
+  const bulkBar = document.getElementById('bulkBar');
+  const bulkCount = document.getElementById('bulkCount');
+  const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+  const bulkExtendBtn = document.getElementById('bulkExtendBtn');
+  const bulkVerifyBtn = document.getElementById('bulkVerifyBtn');
+  const bulkCancelBtn = document.getElementById('bulkCancelBtn');
+  const table = document.getElementById('jobsTable');
+
+  // ===== SELECT ALL + PER-ROW =====
+  function getSelected() {
+    return checkboxes.filter(cb => cb.checked);
+  }
+  function updateBulkBar() {
+    const sel = getSelected();
+    const total = checkboxes.length;
+    if (sel.length === 0) {
+      bulkBar.hidden = true;
+      document.querySelectorAll('.jobs-table tbody tr').forEach(tr => tr.classList.remove('row-selected'));
+    } else {
+      bulkBar.hidden = false;
+      bulkCount.textContent = sel.length;
+      document.querySelectorAll('.jobs-table tbody tr').forEach(tr => {
+        const cb = tr.querySelector('.row-checkbox');
+        tr.classList.toggle('row-selected', cb && cb.checked);
+      });
+    }
+    if (selectAll) {
+      selectAll.checked = sel.length === total && total > 0;
+      selectAll.indeterminate = sel.length > 0 && sel.length < total;
+    }
+  }
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      const on = this.checked;
+      checkboxes.forEach(cb => { cb.checked = on; });
+      updateBulkBar();
+    });
+  }
+  checkboxes.forEach(cb => cb.addEventListener('change', updateBulkBar));
+
+  // ===== CANCEL =====
+  if (bulkCancelBtn) {
+    bulkCancelBtn.addEventListener('click', () => {
+      checkboxes.forEach(cb => { cb.checked = false; });
+      if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; }
+      updateBulkBar();
+    });
+  }
+
+  // ===== BULK ACTION INFRASTRUCTURE =====
+  function setBulkBusy(busy, label) {
+    [bulkDeleteBtn, bulkExtendBtn, bulkVerifyBtn, bulkCancelBtn].forEach(btn => {
+      if (btn) btn.disabled = busy;
+    });
+    if (busy && label && bulkDeleteBtn) {
+      bulkDeleteBtn.textContent = label;
+    }
+  }
+  function resetBulkButtons() {
+    if (bulkDeleteBtn) bulkDeleteBtn.textContent = '🗑️ Delete';
+    if (bulkExtendBtn) bulkExtendBtn.textContent = '⏳ Extend 60 days';
+    if (bulkVerifyBtn) bulkVerifyBtn.textContent = '✓ Verify';
+    [bulkDeleteBtn, bulkExtendBtn, bulkVerifyBtn, bulkCancelBtn].forEach(btn => {
+      if (btn) btn.disabled = false;
+    });
+    checkboxes.forEach(cb => { cb.disabled = false; });
+    if (selectAll) selectAll.disabled = false;
+  }
+  async function bulkAction(endpoint, payload, successMsg) {
+    const sel = getSelected();
+    if (sel.length === 0) return;
+    try {
+      const resp = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify(Object.assign({ ids: sel.map(cb => cb.value) }, payload || {}))
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok || data.success === false) {
+        throw new Error(data.message || ('HTTP ' + resp.status));
+      }
+      showToast(successMsg, data);
+      setTimeout(() => window.location.reload(), 700);
+    } catch (err) {
+      alert('Failed: ' + (err.message || 'unknown error'));
+      resetBulkButtons();
+    }
+  }
+  function showToast(msg, data) {
+    let detail = '';
+    if (data) {
+      if (data.deleted != null) detail = ' (' + data.deleted + ' deleted' + (data.failed ? ', ' + data.failed + ' failed' : '') + ')';
+      else if (data.extended != null) detail = ' (' + data.extended + ' extended' + (data.failed ? ', ' + data.failed + ' failed' : '') + ')';
+      else if (data.verified != null) detail = ' (' + data.verified + ' verified' + (data.failed ? ', ' + data.failed + ' failed' : '') + ')';
+    }
+    const t = document.createElement('div');
+    t.style.cssText = 'position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#0F172A;color:white;padding:12px 20px;border-radius:8px;font-size:14px;font-weight:600;z-index:99999;box-shadow:0 8px 30px rgba(0,0,0,0.25);';
+    t.textContent = msg + detail;
+    document.body.appendChild(t);
+  }
+
+  // ===== BULK DELETE =====
+  if (bulkDeleteBtn) {
+    bulkDeleteBtn.addEventListener('click', () => {
+      const sel = getSelected();
+      if (sel.length === 0) return;
+      if (!confirm('Delete ' + sel.length + ' job' + (sel.length > 1 ? 's' : '') + '? This cannot be undone.')) return;
+      setBulkBusy(true, 'Deleting…');
+      bulkAction('/admin/jobs/bulk-delete', {}, '✅ Jobs deleted');
+    });
+  }
+
+  // ===== BULK EXTEND =====
+  if (bulkExtendBtn) {
+    bulkExtendBtn.addEventListener('click', () => {
+      const sel = getSelected();
+      if (sel.length === 0) return;
+      if (!confirm('Extend expiry of ' + sel.length + ' job' + (sel.length > 1 ? 's' : '') + ' by 60 days?')) return;
+      setBulkBusy(true, 'Extending…');
+      bulkAction('/admin/jobs/bulk-extend', { days: 60 }, '✅ Jobs extended');
+    });
+  }
+
+  // ===== BULK VERIFY =====
+  if (bulkVerifyBtn) {
+    bulkVerifyBtn.addEventListener('click', () => {
+      const sel = getSelected();
+      if (sel.length === 0) return;
+      if (!confirm('Mark ' + sel.length + ' job' + (sel.length > 1 ? 's' : '') + ' as verified?')) return;
+      setBulkBusy(true, 'Verifying…');
+      bulkAction('/admin/jobs/bulk-verify', {}, '✅ Jobs verified');
+    });
+  }
+
+  // ===== CLIENT-SIDE SORTABLE COLUMNS =====
+  if (table) {
+    let lastCol = -1, lastDir = 'asc';
+    table.querySelectorAll('th.sortable').forEach(th => {
+      th.addEventListener('click', function () {
+        const colIdx = parseInt(this.dataset.col, 10);
+        const type = this.dataset.sort;
+        const dir = (lastCol === colIdx && lastDir === 'asc') ? 'desc' : 'asc';
+        lastCol = colIdx;
+        lastDir = dir;
+
+        table.querySelectorAll('th.sortable').forEach(h => {
+          h.classList.remove('sorted-asc', 'sorted-desc');
+        });
+        this.classList.add(dir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        const targetCol = colIdx + 1; // +1 for checkbox column
+
+        rows.sort((a, b) => {
+          const aCell = a.children[targetCol];
+          const bCell = b.children[targetCol];
+          if (!aCell || !bCell) return 0;
+
+          let aVal, bVal;
+          if (type === 'num') {
+            aVal = parseFloat((aCell.textContent || '0').replace(/[^\d.-]/g, '')) || 0;
+            bVal = parseFloat((bCell.textContent || '0').replace(/[^\d.-]/g, '')) || 0;
+            return dir === 'asc' ? aVal - bVal : bVal - aVal;
+          }
+          aVal = (aCell.textContent || '').trim().toLowerCase();
+          bVal = (bCell.textContent || '').trim().toLowerCase();
+          if (aVal < bVal) return dir === 'asc' ? -1 : 1;
+          if (aVal > bVal) return dir === 'asc' ? 1 : -1;
+          return 0;
+        });
+
+        rows.forEach(r => tbody.appendChild(r));
+        updateBulkBar();
+      });
+    });
+  }
+
+  updateBulkBar();
+})();
+</script>

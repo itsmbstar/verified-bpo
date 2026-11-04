@@ -13,6 +13,12 @@
     <!-- ===== DYNAMIC META KEYWORDS ===== -->
     <meta name="keywords" content="<%= typeof keywords !== 'undefined' && keywords ? keywords : 'BPO jobs, call center jobs, direct HR, work from home, voice jobs, non-voice jobs' %>">
     
+    <!-- ===== AUTHOR (E-E-A-T SIGNAL) ===== -->
+    <meta name="author" content="<%= typeof author !== 'undefined' && author ? author : 'VerifiedBPO Team' %>">
+    
+    <!-- ===== THEME COLOR (MOBILE BROWSER CHROME) ===== -->
+    <meta name="theme-color" content="#0F172A">
+    
     <!-- ===== ROBOTS ===== -->
     <meta name="robots" content="<%= typeof noIndex !== 'undefined' && noIndex ? 'noindex, nofollow' : 'index, follow' %>">
     
@@ -24,12 +30,16 @@
     <!-- ===== CANONICAL URL ===== -->
     <link rel="canonical" href="<%= typeof canonicalUrl !== 'undefined' && canonicalUrl ? canonicalUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://www.verifiedbpo.com' + (currentPath || '')) %>">
     
+    <!-- ===== RSS FEED AUTODISCOVERY ===== -->
+    <link rel="alternate" type="application/rss+xml" title="VerifiedBPO - Latest BPO Jobs" href="<%= typeof siteUrl !== 'undefined' ? siteUrl : 'https://www.verifiedbpo.com' %>/jobs.rss">
+    
     <!-- ===== OPEN GRAPH ===== -->
     <meta property="og:title" content="<%= typeof ogTitle !== 'undefined' && ogTitle ? ogTitle : (typeof title !== 'undefined' && title ? title : 'VerifiedBPO - BPO Jobs with Direct HR Contact') %>">
     <meta property="og:description" content="<%= typeof ogDescription !== 'undefined' && ogDescription ? ogDescription : (typeof description !== 'undefined' && description ? description : 'Find verified BPO jobs with direct HR contact. 100% free, no scams.') %>">
     <meta property="og:type" content="<%= typeof ogType !== 'undefined' ? ogType : 'website' %>">
     <meta property="og:url" content="<%= typeof ogUrl !== 'undefined' && ogUrl ? ogUrl : (typeof siteUrl !== 'undefined' ? siteUrl + (currentPath || '') : 'https://www.verifiedbpo.com' + (currentPath || '')) %>">
     <meta property="og:image" content="<%= typeof ogImage !== 'undefined' && ogImage ? ogImage : 'https://www.verifiedbpo.com/VERIFIEDBPO.png' %>">
+    <meta property="og:image:alt" content="<%= typeof ogImageAlt !== 'undefined' && ogImageAlt ? ogImageAlt : 'VerifiedBPO - India\'s Trusted BPO Job Portal' %>">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:site_name" content="VerifiedBPO">
@@ -40,7 +50,12 @@
     <meta name="twitter:title" content="<%= typeof twitterTitle !== 'undefined' && twitterTitle ? twitterTitle : (typeof title !== 'undefined' && title ? title : 'VerifiedBPO - BPO Jobs with Direct HR Contact') %>">
     <meta name="twitter:description" content="<%= typeof twitterDescription !== 'undefined' && twitterDescription ? twitterDescription : (typeof description !== 'undefined' && description ? description : 'Find verified BPO jobs with direct HR contact. 100% free, no scams.') %>">
     <meta name="twitter:image" content="<%= typeof twitterImage !== 'undefined' && twitterImage ? twitterImage : 'https://www.verifiedbpo.com/VERIFIEDBPO.png' %>">
+    <meta name="twitter:image:alt" content="<%= typeof twitterImageAlt !== 'undefined' && twitterImageAlt ? twitterImageAlt : 'VerifiedBPO - India\'s Trusted BPO Job Portal' %>">
     <meta name="twitter:site" content="@VerifiedBPO">
+    
+    <!-- ===== CDN PRECONNECT (faster chart.js + font awesome load) ===== -->
+    <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
     
     <!-- ===== FONT AWESOME ===== -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
@@ -53,7 +68,12 @@
     <!-- ===== MAIN CSS ===== -->
     <link rel="stylesheet" href="/css/style.css">
     
-    <!-- ===== SCHEMA MARKUP ===== -->
+    <!-- ===== CHART.JS (loaded ONLY on admin analytics pages) ===== -->
+    <% if (typeof needsChart !== 'undefined' && needsChart) { %>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
+    <% } %>
+    
+    <!-- ===== SCHEMA MARKUP — EXISTING SLOTS ===== -->
     <% if (typeof jobSchema !== 'undefined' && jobSchema) { %>
     <script type="application/ld+json">
         <%- jobSchema %>
@@ -75,6 +95,31 @@
     <% if (typeof faqSchema !== 'undefined' && faqSchema) { %>
     <script type="application/ld+json">
         <%- faqSchema %>
+    </script>
+    <% } %>
+    
+    <!-- ===== SCHEMA MARKUP — NEW SLOTS (Wave 4 prep) ===== -->
+    <% if (typeof websiteSchema !== 'undefined' && websiteSchema) { %>
+    <script type="application/ld+json">
+        <%- websiteSchema %>
+    </script>
+    <% } %>
+    
+    <% if (typeof organizationSchema !== 'undefined' && organizationSchema) { %>
+    <script type="application/ld+json">
+        <%- organizationSchema %>
+    </script>
+    <% } %>
+    
+    <% if (typeof speakableSchema !== 'undefined' && speakableSchema) { %>
+    <script type="application/ld+json">
+        <%- speakableSchema %>
+    </script>
+    <% } %>
+    
+    <% if (typeof articleSchema !== 'undefined' && articleSchema) { %>
+    <script type="application/ld+json">
+        <%- articleSchema %>
     </script>
     <% } %>
     

@@ -21,14 +21,21 @@
             <% if (admin) { %>
                 <li role="none" class="nav-divider"></li>
                 <li role="none" class="nav-dropdown">
-                    <a href="#" role="menuitem" class="admin-dropdown-toggle" id="adminDropdownToggle">
+                    <a href="#" role="menuitem" class="admin-dropdown-toggle <%= currentPath.startsWith('/admin') ? 'active' : '' %>" id="adminDropdownToggle">
                         <i class="fas fa-user-cog"></i> Admin <i class="fas fa-chevron-down" style="font-size: 12px; margin-left: 4px;"></i>
                     </a>
                     <ul class="admin-dropdown-menu" id="adminDropdownMenu" role="menu">
-                        <li role="none"><a href="/admin" role="menuitem"><i class="fas fa-cog"></i> Dashboard</a></li>
-                        <li role="none"><a href="/admin/jobs" role="menuitem"><i class="fas fa-briefcase"></i> Jobs</a></li>
-                        <li role="none"><a href="/admin/blog" role="menuitem"><i class="fas fa-newspaper"></i> Blog</a></li>
-                        <li role="none"><a href="/admin/walkins" role="menuitem"><i class="fas fa-door-open"></i> Walk-ins</a></li>
+                        <li role="none"><a href="/admin" role="menuitem" class="<%= currentPath === '/admin' ? 'active' : '' %>"><i class="fas fa-cog"></i> Dashboard</a></li>
+                        <li role="none"><a href="/admin/jobs" role="menuitem" class="<%= currentPath === '/admin/jobs' ? 'active' : '' %>"><i class="fas fa-briefcase"></i> Manage Jobs</a></li>
+                        <li role="none"><a href="/admin/blog" role="menuitem" class="<%= currentPath === '/admin/blog' ? 'active' : '' %>"><i class="fas fa-newspaper"></i> Manage Blog</a></li>
+                        <li role="none"><a href="/admin/walkins" role="menuitem" class="<%= currentPath === '/admin/walkins' ? 'active' : '' %>"><i class="fas fa-door-open"></i> Manage Walk-ins</a></li>
+                        <li role="none" class="dropdown-divider"></li>
+                        <li role="none" class="dropdown-label"><span style="padding: 6px 16px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: #94a3b8; display: block;">📊 Analytics</span></li>
+                        <li role="none"><a href="/admin/analytics" role="menuitem" class="<%= currentPath === '/admin/analytics' ? 'active' : '' %>"><i class="fas fa-chart-line"></i> Overview</a></li>
+                        <li role="none"><a href="/admin/analytics/jobs" role="menuitem" class="<%= currentPath === '/admin/analytics/jobs' ? 'active' : '' %>"><i class="fas fa-briefcase"></i> Job Analytics</a></li>
+                        <li role="none"><a href="/admin/analytics/walkins" role="menuitem" class="<%= currentPath === '/admin/analytics/walkins' ? 'active' : '' %>"><i class="fas fa-door-open"></i> Walk-in Analytics</a></li>
+                        <li role="none"><a href="/admin/analytics/blog" role="menuitem" class="<%= currentPath === '/admin/analytics/blog' ? 'active' : '' %>"><i class="fas fa-newspaper"></i> Blog Analytics</a></li>
+                        <li role="none"><a href="/admin/analytics/sources" role="menuitem" class="<%= currentPath === '/admin/analytics/sources' ? 'active' : '' %>"><i class="fas fa-globe"></i> Traffic Sources</a></li>
                         <li role="none" class="dropdown-divider"></li>
                         <li role="none"><a href="/admin-logout" role="menuitem" class="logout-link"><i class="fas fa-sign-out-alt"></i> Logout</a></li>
                     </ul>
@@ -68,10 +75,12 @@
     .nav-menu a.active { color: #0F172A; background: rgba(0,102,204,0.12); }
     .nav-menu a.active::after { content: ''; position: absolute; bottom: 4px; left: 50%; transform: translateX(-50%); width: 20px; height: 2px; background: #0066CC; border-radius: 2px; }
     .admin-dropdown-toggle { cursor: pointer; }
-    .admin-dropdown-menu { display: none; position: absolute; background: white; min-width: 180px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); border-radius: 6px; padding: 8px 0; margin-top: 4px; border: 1px solid #E5E7EB; }
+    .admin-dropdown-menu { display: none; position: absolute; background: white; min-width: 210px; box-shadow: 0 8px 24px rgba(0,0,0,0.12); border-radius: 6px; padding: 8px 0; margin-top: 4px; border: 1px solid #E5E7EB; right: 0; }
     .admin-dropdown-menu a { padding: 10px 16px; color: #0F172A; border-radius: 0; }
     .admin-dropdown-menu a:hover { background: #F3F4F6; }
+    .admin-dropdown-menu a.active { background: #EFF6FF; color: #0066CC; }
     .admin-dropdown-menu .dropdown-divider { height: 1px; background: #E5E7EB; margin: 4px 0; }
+    .admin-dropdown-menu .dropdown-label { cursor: default; }
     .nav-dropdown { position: relative; }
     .nav-dropdown:hover .admin-dropdown-menu { display: block; }
     .logout-link { color: #DC2626 !important; }

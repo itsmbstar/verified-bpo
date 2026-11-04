@@ -1,56 +1,665 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="robots" content="noindex, nofollow">
-    <title>Admin Dashboard - VerifiedBPO</title>
-    <link rel="stylesheet" href="/css/style.css">
-</head>
-<body>
-    <%- include('partials/navbar') %>
+<%
+  // ===== SAFE DEFAULTS (until server.js Wave 2 patch provides these) =====
+  // NOTE: local var names must NOT match the server-provided names, or TDZ throws.
+  const ts = (typeof todayStats !== 'undefined' && todayStats) ? todayStats : { views: 0, whatsapp: 0, call: 0, email: 0, apply: 0, share: 0, searches: 0, visitors: 0 };
+  const ys = (typeof yesterdayStats !== 'undefined' && yesterdayStats) ? yesterdayStats : { views: 0, whatsapp: 0, call: 0, email: 0, apply: 0, share: 0, searches: 0, visitors: 0 };
+  const trend = (typeof weekTrend !== 'undefined' && Array.isArray(weekTrend)) ? weekTrend : [];
+  const sources = (typeof topSources !== 'undefined' && Array.isArray(topSources)) ? topSources : [];
+  const topJobsTodayData = (typeof topJobsToday !== 'undefined' && Array.isArray(topJobsToday)) ? topJobsToday : [];
+  const topJobsWeekData = (typeof topJobsWeek !== 'undefined' && Array.isArray(topJobsWeek)) ? topJobsWeek : [];
 
-    <main>
-        <section class="section">
-            <div class="container">
-                <h1 style="font-size: 28px; font-weight: 700; margin-bottom: 24px;">📊 Admin Dashboard</h1>
+  const computeDelta = function(today, yday) {
+    if (!yday || yday === 0) return { text: today > 0 ? '↑ New' : '—', cls: today > 0 ? 'up' : 'flat' };
+    const pct = Math.round(((today - yday) / yday) * 100);
+    if (pct > 0) return { text: '↑ ' + pct + '%', cls: 'up' };
+    if (pct < 0) return { text: '↓ ' + Math.abs(pct) + '%', cls: 'down' };
+    return { text: '— 0%', cls: 'flat' };
+  };
 
-                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px; margin-bottom: 32px;">
-                    <div style="background: linear-gradient(135deg, #0066CC, #004499); color: white; padding: 20px; border-radius: 6px;">
-                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">TOTAL JOBS</div>
-                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalJobs %></div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #10B981, #059669); color: white; padding: 20px; border-radius: 6px;">
-                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">TOTAL VIEWS</div>
-                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalViews %></div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #F59E0B, #D97706); color: white; padding: 20px; border-radius: 6px;">
-                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">BLOG POSTS</div>
-                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalPosts %></div>
-                    </div>
-                    <div style="background: linear-gradient(135deg, #8B5CF6, #7C3AED); color: white; padding: 20px; border-radius: 6px;">
-                        <div style="font-size: 12px; opacity: 0.9; margin-bottom: 8px;">COMPANIES</div>
-                        <div style="font-size: 32px; font-weight: 700;"><%= stats.totalCompanies %></div>
-                    </div>
-                </div>
+  const viewDelta = computeDelta(ts.views, ys.views);
+  const whatsappDelta = computeDelta(ts.whatsapp, ys.whatsapp);
+  const callDelta = computeDelta(ts.call, ys.call);
+  const emailDelta = computeDelta(ts.email, ys.email);
+  const applyDelta = computeDelta(ts.apply, ys.apply);
+  const searchDelta = computeDelta(ts.searches, ys.searches);
 
-                <div style="background: white; border: 1px solid #E5E7EB; border-radius: 6px; padding: 24px;">
-                    <h2 style="font-size: 20px; font-weight: 700; margin-bottom: 16px;">Quick Actions</h2>
-                    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px;">
-                        <a href="/admin/jobs" class="btn btn-primary" style="display: block; text-align: center;">📋 Manage Jobs</a>
-                        <a href="/admin/jobs/add" class="btn btn-primary" style="display: block; text-align: center;">➕ Post Job</a>
-                        <a href="/admin/blog" class="btn btn-primary" style="display: block; text-align: center;">📝 Manage Blog</a>
-                        <a href="/admin/blog/add" class="btn btn-primary" style="display: block; text-align: center;">✍️ Write Post</a>
-                    </div>
-                </div>
+  const chartPayload = JSON.stringify({ trend, sources });
+%>
+<%- include('partials/head', {
+  title: 'Admin Dashboard - VerifiedBPO',
+  description: 'Admin dashboard — real-time analytics for VerifiedBPO',
+  noIndex: true,
+  needsChart: true,
+  currentPath: '/admin'
+}) %>
 
-                <div style="background: #E3F2FD; border-left: 4px solid #0066CC; padding: 16px; border-radius: 4px; margin-top: 24px; font-size: 14px; color: #1E3A8A;">
-                    ✓ All HR contact details are encrypted and secure. Analytics track all activities for optimization.
-                </div>
+<%- include('partials/navbar') %>
+
+<main>
+  <section class="section">
+    <div class="container">
+
+      <!-- ===== HEADER ===== -->
+      <div class="dash-header">
+        <div>
+          <h1>📊 Admin Dashboard</h1>
+          <p class="dash-subtitle">Real-time overview of jobs, walk-ins, blog, and traffic</p>
+        </div>
+        <div class="dash-header-actions">
+          <a href="/admin/analytics" class="btn btn-primary">📈 Full Analytics</a>
+          <a href="/admin/jobs/add" class="btn btn-secondary">➕ Post Job</a>
+        </div>
+      </div>
+
+      <!-- ===== TODAY'S KPIs ===== -->
+      <h2 class="dash-section-title">Today's Activity</h2>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-blue"><i class="fas fa-eye"></i></div>
+          <div class="kpi-body">
+            <span class="kpi-label">Job Views</span>
+            <span class="kpi-value"><%= ts.views %></span>
+            <span class="kpi-delta <%= viewDelta.cls %>"><%= viewDelta.text %> vs yesterday</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-green"><i class="fab fa-whatsapp"></i></div>
+          <div class="kpi-body">
+            <span class="kpi-label">WhatsApp Clicks</span>
+            <span class="kpi-value"><%= ts.whatsapp %></span>
+            <span class="kpi-delta <%= whatsappDelta.cls %>"><%= whatsappDelta.text %> vs yesterday</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-purple"><i class="fas fa-phone"></i></div>
+          <div class="kpi-body">
+            <span class="kpi-label">Call Clicks</span>
+            <span class="kpi-value"><%= ts.call %></span>
+            <span class="kpi-delta <%= callDelta.cls %>"><%= callDelta.text %> vs yesterday</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-amber"><i class="fas fa-envelope"></i></div>
+          <div class="kpi-body">
+            <span class="kpi-label">Email Clicks</span>
+            <span class="kpi-value"><%= ts.email %></span>
+            <span class="kpi-delta <%= emailDelta.cls %>"><%= emailDelta.text %> vs yesterday</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-cyan"><i class="fas fa-external-link-alt"></i></div>
+          <div class="kpi-body">
+            <span class="kpi-label">Apply Clicks</span>
+            <span class="kpi-value"><%= ts.apply %></span>
+            <span class="kpi-delta <%= applyDelta.cls %>"><%= applyDelta.text %> vs yesterday</span>
+          </div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-icon kpi-indigo"><i class="fas fa-search"></i></div>
+          <div class="kpi-body">
+            <span class="kpi-label">Searches</span>
+            <span class="kpi-value"><%= ts.searches %></span>
+            <span class="kpi-delta <%= searchDelta.cls %>"><%= searchDelta.text %> vs yesterday</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== ALL-TIME TOTALS ===== -->
+      <h2 class="dash-section-title">All-Time Totals</h2>
+      <div class="totals-grid">
+        <div class="total-card total-blue">
+          <div class="total-label">TOTAL JOBS</div>
+          <div class="total-value"><%= stats.totalJobs %></div>
+        </div>
+        <div class="total-card total-green">
+          <div class="total-label">TOTAL VIEWS</div>
+          <div class="total-value"><%= stats.totalViews %></div>
+        </div>
+        <div class="total-card total-amber">
+          <div class="total-label">BLOG POSTS</div>
+          <div class="total-value"><%= stats.totalPosts %></div>
+        </div>
+        <div class="total-card total-purple">
+          <div class="total-label">COMPANIES</div>
+          <div class="total-value"><%= stats.totalCompanies %></div>
+        </div>
+      </div>
+
+      <!-- ===== CHARTS ===== -->
+      <h2 class="dash-section-title">Trends & Sources</h2>
+      <div class="charts-grid">
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <h3>7-Day Trend</h3>
+            <span class="chart-card-sub">Views vs Clicks</span>
+          </div>
+          <div class="chart-wrapper">
+            <% if (trend.length > 0) { %>
+              <canvas id="weekTrendChart"></canvas>
+            <% } else { %>
+              <div class="chart-empty">
+                <i class="fas fa-chart-line"></i>
+                <p>No trend data yet</p>
+                <small>Data appears once events start flowing</small>
+              </div>
+            <% } %>
+          </div>
+        </div>
+        <div class="chart-card">
+          <div class="chart-card-header">
+            <h3>Traffic Sources</h3>
+            <span class="chart-card-sub">Today</span>
+          </div>
+          <div class="chart-wrapper">
+            <% if (sources.length > 0) { %>
+              <canvas id="sourcesChart"></canvas>
+            <% } else { %>
+              <div class="chart-empty">
+                <i class="fas fa-globe"></i>
+                <p>No source data yet</p>
+                <small>Populates as users arrive</small>
+              </div>
+            <% } %>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===== TOP PERFORMERS ===== -->
+      <h2 class="dash-section-title">Top Performers</h2>
+      <div class="performers-grid">
+        <div class="performers-card">
+          <div class="performers-header">
+            <h3>🏆 Top Jobs Today</h3>
+            <a href="/admin/analytics/jobs" class="performers-link">View all →</a>
+          </div>
+          <% if (topJobsTodayData.length > 0) { %>
+            <table class="performers-table">
+              <thead>
+                <tr><th>#</th><th>Job</th><th>Views</th><th>Clicks</th></tr>
+              </thead>
+              <tbody>
+                <% topJobsTodayData.slice(0, 5).forEach(function(j, i) { %>
+                  <tr>
+                    <td><span class="rank-badge"><%= i + 1 %></span></td>
+                    <td>
+                      <a href="/job/<%= j.id %>" target="_blank" class="job-link"><%= j.jobRole %></a>
+                      <div class="job-sub"><%= j.companyName %></div>
+                    </td>
+                    <td><strong><%= j.views || 0 %></strong></td>
+                    <td><strong><%= (j.whatsapp || 0) + (j.call || 0) + (j.email || 0) + (j.apply || 0) %></strong></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          <% } else { %>
+            <div class="performers-empty">
+              <i class="fas fa-chart-bar"></i>
+              <p>No jobs tracked yet today</p>
             </div>
-        </section>
-    </main>
+          <% } %>
+        </div>
 
-    <%- include('partials/footer') %>
-</body>
-</html>
+        <div class="performers-card">
+          <div class="performers-header">
+            <h3>📈 Top Jobs This Week</h3>
+            <a href="/admin/analytics/jobs" class="performers-link">View all →</a>
+          </div>
+          <% if (topJobsWeekData.length > 0) { %>
+            <table class="performers-table">
+              <thead>
+                <tr><th>#</th><th>Job</th><th>Views</th><th>Clicks</th></tr>
+              </thead>
+              <tbody>
+                <% topJobsWeekData.slice(0, 5).forEach(function(j, i) { %>
+                  <tr>
+                    <td><span class="rank-badge rank-badge-alt"><%= i + 1 %></span></td>
+                    <td>
+                      <a href="/job/<%= j.id %>" target="_blank" class="job-link"><%= j.jobRole %></a>
+                      <div class="job-sub"><%= j.companyName %></div>
+                    </td>
+                    <td><strong><%= j.views || 0 %></strong></td>
+                    <td><strong><%= (j.whatsapp || 0) + (j.call || 0) + (j.email || 0) + (j.apply || 0) %></strong></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          <% } else { %>
+            <div class="performers-empty">
+              <i class="fas fa-chart-bar"></i>
+              <p>No jobs tracked this week yet</p>
+            </div>
+          <% } %>
+        </div>
+      </div>
+
+      <!-- ===== QUICK ACTIONS ===== -->
+      <h2 class="dash-section-title">Quick Actions</h2>
+      <div class="actions-card">
+        <div class="actions-grid">
+          <a href="/admin/jobs" class="action-btn">📋 Manage Jobs</a>
+          <a href="/admin/jobs/add" class="action-btn action-btn-primary">➕ Post Job</a>
+          <a href="/admin/walkins" class="action-btn">🚪 Manage Walk-ins</a>
+          <a href="/admin/walkins/add" class="action-btn">➕ Add Walk-in</a>
+          <a href="/admin/blog" class="action-btn">📝 Manage Blog</a>
+          <a href="/admin/blog/add" class="action-btn">✍️ Write Post</a>
+          <a href="/admin/analytics" class="action-btn action-btn-analytics">📊 Full Analytics</a>
+          <a href="/sitemap.xml" target="_blank" class="action-btn">🗺️ View Sitemap</a>
+        </div>
+      </div>
+
+      <!-- ===== SYSTEM INFO ===== -->
+      <div class="info-banner">
+        <div class="info-banner-icon"><i class="fas fa-shield-alt"></i></div>
+        <div>
+          <strong>Security & Analytics</strong>
+          <p>All HR contact details are AES-encrypted. Visitor events are hashed and anonymized. Data retained for 90 days.</p>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+
+<!-- Chart data (XSS-safe JSON payload) -->
+<script id="chartData" type="application/json">
+  <%- chartPayload.replace(/</g, '\\u003c') %>
+</script>
+
+<script>
+(function() {
+  'use strict';
+
+  // Bail if Chart.js didn't load (e.g. CSP blocking or offline)
+  if (typeof Chart === 'undefined') {
+    console.warn('Chart.js not loaded — charts disabled');
+    return;
+  }
+
+  let payload = { trend: [], sources: [] };
+  try {
+    const el = document.getElementById('chartData');
+    if (el && el.textContent.trim()) {
+      payload = JSON.parse(el.textContent);
+    }
+  } catch (e) {
+    console.error('Chart data parse error:', e);
+  }
+
+  // ===== 7-DAY TREND =====
+  const trendCanvas = document.getElementById('weekTrendChart');
+  if (trendCanvas && payload.trend && payload.trend.length > 0) {
+    const labels = payload.trend.map(t => {
+      const d = new Date(t.date);
+      return isNaN(d.getTime()) ? t.date : d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+    });
+    const viewsData = payload.trend.map(t => t.views || 0);
+    const clicksData = payload.trend.map(t => (t.whatsapp || 0) + (t.call || 0) + (t.email || 0) + (t.apply || 0));
+
+    new Chart(trendCanvas.getContext('2d'), {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'Views',
+            data: viewsData,
+            borderColor: '#0066CC',
+            backgroundColor: 'rgba(0, 102, 204, 0.1)',
+            tension: 0.35,
+            fill: true,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            borderWidth: 2
+          },
+          {
+            label: 'Conversions',
+            data: clicksData,
+            borderColor: '#10B981',
+            backgroundColor: 'rgba(16, 185, 129, 0.1)',
+            tension: 0.35,
+            fill: true,
+            pointRadius: 4,
+            pointHoverRadius: 6,
+            borderWidth: 2
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { position: 'top', labels: { font: { size: 12 }, usePointStyle: true, padding: 16 } },
+          tooltip: { mode: 'index', intersect: false }
+        },
+        scales: {
+          y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F1F5F9' } },
+          x: { grid: { display: false } }
+        }
+      }
+    });
+  }
+
+  // ===== TRAFFIC SOURCES =====
+  const sourcesCanvas = document.getElementById('sourcesChart');
+  if (sourcesCanvas && payload.sources && payload.sources.length > 0) {
+    const srcLabels = payload.sources.map(s => s.source || 'Other');
+    const srcData = payload.sources.map(s => s.count || 0);
+
+    const sourceColors = {
+      direct: '#0F172A',
+      google_organic: '#0066CC',
+      google_jobs_widget: '#3B82F6',
+      internal: '#94A3B8',
+      referral: '#8B5CF6',
+      whatsapp: '#25D366',
+      linkedin: '#0A66C2',
+      facebook: '#1877F2',
+      instagram: '#E4405F',
+      twitter: '#1DA1F2',
+      bing_organic: '#008373',
+      ddg_organic: '#DE5833'
+    };
+    const bgColors = srcLabels.map(l => sourceColors[l] || '#64748B');
+
+    new Chart(sourcesCanvas.getContext('2d'), {
+      type: 'doughnut',
+      data: {
+        labels: srcLabels,
+        datasets: [{ data: srcData, backgroundColor: bgColors, borderWidth: 2, borderColor: '#FFFFFF' }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        cutout: '60%',
+        plugins: {
+          legend: { position: 'bottom', labels: { font: { size: 12 }, usePointStyle: true, padding: 12, boxWidth: 8 } },
+          tooltip: {
+            callbacks: {
+              label: function(ctx) {
+                const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
+                return ctx.label + ': ' + ctx.parsed + ' (' + pct + '%)';
+              }
+            }
+          }
+        }
+      }
+    });
+  }
+})();
+</script>
+
+<style>
+  /* ===== HEADER ===== */
+  .dash-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+  .dash-header h1 {
+    font-size: 28px;
+    font-weight: 700;
+    color: #0F172A;
+    margin: 0 0 4px;
+  }
+  .dash-subtitle {
+    font-size: 14px;
+    color: #64748B;
+    margin: 0;
+  }
+  .dash-header-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
+  .dash-section-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 32px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #E2E8F0;
+  }
+
+  /* ===== KPI GRID ===== */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .kpi-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+  }
+  .kpi-icon {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: white;
+  }
+  .kpi-icon.kpi-blue { background: linear-gradient(135deg, #0066CC, #0052A3); }
+  .kpi-icon.kpi-green { background: linear-gradient(135deg, #10B981, #059669); }
+  .kpi-icon.kpi-purple { background: linear-gradient(135deg, #8B5CF6, #7C3AED); }
+  .kpi-icon.kpi-amber { background: linear-gradient(135deg, #F59E0B, #D97706); }
+  .kpi-icon.kpi-cyan { background: linear-gradient(135deg, #06B6D4, #0891B2); }
+  .kpi-icon.kpi-indigo { background: linear-gradient(135deg, #6366F1, #4F46E5); }
+  .kpi-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .kpi-label { font-size: 12px; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-value { font-size: 26px; font-weight: 800; color: #0F172A; line-height: 1.1; }
+  .kpi-delta { font-size: 11px; font-weight: 600; margin-top: 2px; }
+  .kpi-delta.up { color: #059669; }
+  .kpi-delta.down { color: #DC2626; }
+  .kpi-delta.flat { color: #94A3B8; }
+
+  /* ===== TOTALS GRID ===== */
+  .totals-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 16px;
+  }
+  .total-card {
+    border-radius: 10px;
+    padding: 20px;
+    color: white;
+  }
+  .total-card.total-blue { background: linear-gradient(135deg, #0066CC, #004499); }
+  .total-card.total-green { background: linear-gradient(135deg, #10B981, #059669); }
+  .total-card.total-amber { background: linear-gradient(135deg, #F59E0B, #D97706); }
+  .total-card.total-purple { background: linear-gradient(135deg, #8B5CF6, #7C3AED); }
+  .total-label { font-size: 12px; opacity: 0.9; margin-bottom: 8px; letter-spacing: 0.5px; font-weight: 600; }
+  .total-value { font-size: 32px; font-weight: 700; }
+
+  /* ===== CHARTS ===== */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+  }
+  .chart-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .chart-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 16px;
+  }
+  .chart-card-header h3 { font-size: 15px; font-weight: 700; color: #0F172A; margin: 0; }
+  .chart-card-sub { font-size: 12px; color: #94A3B8; }
+  .chart-wrapper { position: relative; height: 260px; }
+  .chart-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #94A3B8;
+    text-align: center;
+  }
+  .chart-empty i { font-size: 32px; margin-bottom: 10px; opacity: 0.5; }
+  .chart-empty p { font-size: 14px; margin: 0; font-weight: 500; }
+  .chart-empty small { font-size: 11px; opacity: 0.7; }
+
+  /* ===== TOP PERFORMERS ===== */
+  .performers-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+  }
+  .performers-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .performers-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 16px 20px;
+    border-bottom: 1px solid #F1F5F9;
+  }
+  .performers-header h3 { font-size: 14px; font-weight: 700; color: #0F172A; margin: 0; }
+  .performers-link { font-size: 12px; font-weight: 600; color: #0066CC; text-decoration: none; }
+  .performers-link:hover { text-decoration: underline; }
+  .performers-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .performers-table thead th {
+    text-align: left;
+    padding: 10px 16px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #94A3B8;
+    background: #F8FAFC;
+    border-bottom: 1px solid #F1F5F9;
+  }
+  .performers-table tbody td {
+    padding: 12px 16px;
+    border-bottom: 1px solid #F8FAFC;
+    vertical-align: middle;
+  }
+  .performers-table tbody tr:last-child td { border-bottom: none; }
+  .performers-table tbody tr:hover { background: #F8FAFC; }
+  .rank-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: #0066CC;
+    color: white;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .rank-badge-alt { background: #8B5CF6; }
+  .job-link { color: #0F172A; text-decoration: none; font-weight: 600; font-size: 13px; }
+  .job-link:hover { color: #0066CC; }
+  .job-sub { font-size: 11px; color: #94A3B8; margin-top: 2px; }
+  .performers-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: #94A3B8;
+  }
+  .performers-empty i { font-size: 28px; margin-bottom: 10px; opacity: 0.5; }
+  .performers-empty p { font-size: 13px; margin: 0; }
+
+  /* ===== ACTIONS ===== */
+  .actions-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 20px;
+  }
+  .actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+  }
+  .action-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 16px;
+    background: #F8FAFC;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    color: #0F172A;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    text-align: center;
+    transition: all 0.2s ease;
+  }
+  .action-btn:hover { background: #EFF6FF; border-color: #0066CC; color: #0066CC; transform: translateY(-1px); }
+  .action-btn-primary { background: #0066CC; color: white; border-color: #0066CC; }
+  .action-btn-primary:hover { background: #0052A3; color: white; }
+  .action-btn-analytics { background: #8B5CF6; color: white; border-color: #8B5CF6; }
+  .action-btn-analytics:hover { background: #7C3AED; color: white; }
+
+  /* ===== INFO BANNER ===== */
+  .info-banner {
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    background: #E3F2FD;
+    border-left: 4px solid #0066CC;
+    padding: 16px;
+    border-radius: 6px;
+    margin-top: 24px;
+    font-size: 13px;
+    color: #1E3A8A;
+  }
+  .info-banner-icon { font-size: 20px; color: #0066CC; flex-shrink: 0; }
+  .info-banner strong { display: block; margin-bottom: 2px; font-size: 14px; }
+  .info-banner p { margin: 0; line-height: 1.5; }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 992px) {
+    .charts-grid { grid-template-columns: 1fr; }
+    .performers-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 768px) {
+    .dash-header { flex-direction: column; align-items: stretch; }
+    .dash-header-actions { flex-wrap: wrap; }
+    .dash-header-actions .btn { flex: 1; min-width: 140px; text-align: center; justify-content: center; }
+    .dash-header h1 { font-size: 22px; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+    .kpi-value { font-size: 22px; }
+    .kpi-icon { width: 36px; height: 36px; font-size: 15px; }
+    .chart-wrapper { height: 220px; }
+    .performers-table { font-size: 12px; }
+    .performers-table thead th, .performers-table tbody td { padding: 8px 12px; }
+  }
+  @media (max-width: 480px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .actions-grid { grid-template-columns: 1fr 1fr; }
+  }
+</style>

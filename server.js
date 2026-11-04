@@ -73,7 +73,7 @@ app.use(helmet({
   contentSecurityPolicy: {
     directives: {
       defaultSrc: ["'self'"],
-      scriptSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://www.google.com"],
+      scriptSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://cdn.jsdelivr.net", "https://www.google.com"],
       scriptSrcAttr: ["'unsafe-inline'"],
       styleSrc: ["'self'", "'unsafe-inline'", "https://cdnjs.cloudflare.com", "https://fonts.googleapis.com"],
       imgSrc: ["'self'", "data:", "https:", "http://localhost:3001"],
@@ -83,6 +83,7 @@ app.use(helmet({
   }
 }));
 
+app.set('trust proxy', 1);
 app.use(compression());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
@@ -281,7 +282,27 @@ function toSafeISODate(value) {
   return d ? d.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
 }
 
+// ===== CITY + PIN DERIVATION =====
+// Jobs store full addresses in workLocation ("Mumbai, Maharashtra, India").
+// Querying where('workLocation', '==', 'Mumbai') fails on these.
+function deriveCity(workLocation) {
+  if (!workLocation) return null;
+  const loc = String(workLocation).toLowerCase();
+  const sortedCities = [...CITIES].sort((a, b) => b.name.length - a.name.length);
+  for (const city of sortedCities) {
+    if (loc.includes(city.name.toLowerCase())) return city.name;
+  }
+  return null;
+}
+
+function derivePostalCode(workLocation) {
+  if (!workLocation) return null;
+  const match = String(workLocation).match(/\b(\d{6})\b/);
+  return match ? match[1] : null;
+}
+
 function generateMeta(title, description, keywords = '') {
+
   return {
     title: title ? `${title} | VerifiedBPO` : 'VerifiedBPO - Find BPO Jobs in India',
     description: description || 'Find latest BPO jobs, call center jobs, and walk-in interviews in India. Verified by professionals.',
@@ -335,30 +356,43 @@ function generateJobSchema(job) {
   const jtRaw = String(job.jobType || 'FULL_TIME').toLowerCase().trim();
   const employmentType = employmentTypeMap[jtRaw] || 'FULL_TIME';
 
-  // Salary parser — handles "2-3 LPA", "2.5 Lakh", "30k", "25000"
+    // Salary parser — handles "2-3 LPA", "2.5 Lakh", "30k", "25000", "16,000 – ₹18,000 in-hand per month"
   function parseSalary(pkg) {
     if (!pkg) return null;
-    const s = String(pkg).toLowerCase().trim();
-    const rangeMatch = s.match(/(\d+\.?\d*)\s*(?:-|to|–)\s*(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
-    if (rangeMatch) {
-      const min = parseFloat(rangeMatch[1]);
-      const max = parseFloat(rangeMatch[2]);
-      const unit = (rangeMatch[3] || 'lpa').toLowerCase();
-      if (['lpa', 'lakh', 'lakhs', 'lac', 'lacs', 'l'].includes(unit)) {
+    const s = String(pkg).toLowerCase().replace(/[₹$,]/g, '').replace(/\s+/g, ' ').trim();
+    const isPerMonth = /per\s*month|monthly|in-hand|\/\s*mo\b|pm\b/i.test(pkg);
+    const isPerYear = /per\s*year|yearly|annual|\bpa\b|lpa|lakh/i.test(pkg);
+
+    // Range match: "16000 18000", "2-3 lpa", "16k 18k"
+    let m = s.match(/(\d+\.?\d*)\s*(?:-|to|–)\s*(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
+    if (m) {
+      const min = parseFloat(m[1]);
+      const max = parseFloat(m[2]);
+      const unitRaw = (m[3] || '').toLowerCase();
+      if (['lpa', 'lakh', 'lakhs', 'lac', 'lacs', 'l'].includes(unitRaw)) {
         return { minValue: Math.round(min * 100000), maxValue: Math.round(max * 100000), unitText: 'YEAR' };
-      } else if (['k', 'thousand'].includes(unit)) {
+      }
+      if (['k', 'thousand'].includes(unitRaw)) {
         return { minValue: Math.round(min * 1000), maxValue: Math.round(max * 1000), unitText: 'MONTH' };
       }
+      if (isPerMonth) return { minValue: Math.round(min), maxValue: Math.round(max), unitText: 'MONTH' };
+      if (isPerYear) return { minValue: Math.round(min * 100000), maxValue: Math.round(max * 100000), unitText: 'YEAR' };
+      // Fallback: assume raw rupees monthly
+      return { minValue: Math.round(min), maxValue: Math.round(max), unitText: 'MONTH' };
     }
-    const singleMatch = s.match(/(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
-    if (singleMatch) {
-      const val = parseFloat(singleMatch[1]);
-      const unit = (singleMatch[2] || '').toLowerCase();
-      if (['lpa', 'lakh', 'lakhs', 'lac', 'lacs', 'l'].includes(unit)) {
+
+    // Single match
+    m = s.match(/(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
+    if (m) {
+      const val = parseFloat(m[1]);
+      const unitRaw = (m[2] || '').toLowerCase();
+      if (['lpa', 'lakh', 'lakhs', 'lac', 'lacs', 'l'].includes(unitRaw)) {
         return { value: Math.round(val * 100000), unitText: 'YEAR' };
-      } else if (['k', 'thousand'].includes(unit)) {
+      }
+      if (['k', 'thousand'].includes(unitRaw)) {
         return { value: Math.round(val * 1000), unitText: 'MONTH' };
-      } else if (val >= 1000) {
+      }
+      if (isPerMonth || (val > 0 && val < 100000)) {
         return { value: Math.round(val), unitText: 'MONTH' };
       }
     }
@@ -475,6 +509,316 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+// ===== ANALYTICS FOUNDATION (Wave 1) =====
+function getSessionId(req) {
+  if (!req.session.trackSid) {
+    req.session.trackSid = crypto.randomBytes(16).toString('hex');
+  }
+  return req.session.trackSid;
+}
+
+function parseUserAgent(ua) {
+  if (!ua) return 'unknown';
+  if (/tablet|ipad/i.test(ua)) return 'tablet';
+  if (/mobile|android|iphone|ipod/i.test(ua)) return 'mobile';
+  return 'desktop';
+}
+
+function classifySource(req) {
+  const ref = String(req.headers.referer || '').toLowerCase();
+  const utm = String(req.query.utm_source || '').toLowerCase();
+  if (utm) return utm;
+  if (!ref) return 'direct';
+  if (ref.includes('google.com')) {
+    return ref.includes('/jobs') || ref.includes('jobs.google') ? 'google_jobs_widget' : 'google_organic';
+  }
+  if (ref.includes('bing.com')) return 'bing_organic';
+  if (ref.includes('duckduckgo')) return 'ddg_organic';
+  if (ref.includes('wa.me') || ref.includes('whatsapp')) return 'whatsapp';
+  if (ref.includes('linkedin.com')) return 'linkedin';
+  if (ref.includes('facebook.com')) return 'facebook';
+  if (ref.includes('instagram.com')) return 'instagram';
+  if (ref.includes('twitter.com') || ref.includes('x.com')) return 'twitter';
+  const siteHost = (process.env.SITE_URL || 'verifiedbpo.com').replace(/https?:\/\//, '');
+  if (ref.includes(siteHost)) return 'internal';
+  return 'referral';
+}
+
+async function trackEvent(req, { type, jobId, walkinId, postId, action, metadata }) {
+  try {
+    if (!type) return;
+    const sessionId = getSessionId(req);
+    const device = parseUserAgent(req.headers['user-agent']);
+    const source = classifySource(req);
+    const today = new Date().toISOString().split('T')[0];
+    const now = new Date().toISOString();
+
+    // 1. Raw event
+    await addDoc(collection(db, 'events'), {
+      type,
+      action: action || null,
+      jobId: jobId || null,
+      walkinId: walkinId || null,
+      postId: postId || null,
+      metadata: metadata || {},
+      sessionId,
+      device,
+      source,
+      path: req.path,
+      ipHash: crypto.createHash('sha256')
+        .update(String(req.ip || '') + (process.env.ENCRYPTION_KEY || 'salt'))
+        .digest('hex')
+        .substring(0, 16),
+      timestamp: now,
+      date: today
+    });
+
+       // 2. Daily rollup (per event-type per day + per action breakdown)
+    try {
+      const rollupRef = doc(db, 'analytics_daily', today);
+      const rollupUpdates = {
+        date: today,
+        [`${type}_count`]: increment(1)
+      };
+      if (action) {
+        rollupUpdates[`${type}_${action}_count`] = increment(1);
+      }
+      await setDoc(rollupRef, rollupUpdates, { merge: true });
+    } catch (e) { /* non-fatal */ }
+    // 3. Counter on the parent doc
+    if (jobId && action) {
+      try {
+        await updateDoc(doc(db, 'jobs', jobId), {
+          [`metrics.${action}`]: increment(1),
+          lastClickedAt: now
+        });
+      } catch (e) { /* non-fatal */ }
+    }
+    if (walkinId && action) {
+      try {
+        await updateDoc(doc(db, 'walkins', walkinId), {
+          [`metrics.${action}`]: increment(1),
+          lastClickedAt: now
+        });
+      } catch (e) { /* non-fatal */ }
+    }
+    if (postId && !action) {
+      try {
+        await updateDoc(doc(db, 'blogPosts', postId), { lastViewedAt: now });
+      } catch (e) { /* non-fatal */ }
+    }
+    } catch (error) {
+    console.error('trackEvent error:', error.message);
+  }
+}
+
+// ===== ANALYTICS HELPERS =====
+function getDateKey(offsetDays) {
+  const d = new Date();
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCDate(d.getUTCDate() + (offsetDays || 0));
+  return d.toISOString().split('T')[0];
+}
+
+function normalizeRollup(data) {
+  const d = data || {};
+  return {
+    views: d.job_view_count || 0,
+    walkinViews: d.walkin_view_count || 0,
+    blogViews: d.blog_view_count || 0,
+    whatsapp: d.job_click_whatsapp_count || 0,
+    call: d.job_click_call_count || 0,
+    email: d.job_click_email_count || 0,
+    apply: d.job_click_apply_count || 0,
+    share: d.job_click_share_count || 0,
+    walkinClicks: (d.walkin_click_whatsapp_count || 0) + (d.walkin_click_call_count || 0) + (d.walkin_click_email_count || 0) + (d.walkin_click_calendar_count || 0),
+    blogShares: d.blog_click_share_count || 0,
+    searches: d.search_count || 0
+  };
+}
+
+async function getRollup(dateKey) {
+  try {
+    const snap = await getDoc(doc(db, 'analytics_daily', dateKey));
+    return normalizeRollup(snap.exists() ? snap.data() : {});
+  } catch (e) {
+    return normalizeRollup({});
+  }
+}
+
+async function getWeekTrend() {
+  const keys = [];
+  for (let i = 6; i >= 0; i--) keys.push(getDateKey(-i));
+  const results = await Promise.all(keys.map(k => getRollup(k)));
+  return keys.map((k, i) => {
+    const n = results[i];
+    return {
+      date: k,
+      views: n.views,
+      whatsapp: n.whatsapp,
+      call: n.call,
+      email: n.email,
+      apply: n.apply,
+      clicks: n.whatsapp + n.call + n.email + n.apply
+    };
+  });
+}
+
+// Aggregate top jobs from raw events for a date range.
+async function getTopJobsFromEvents(startDateKey, endDateKey, limitCount) {
+  limitCount = limitCount || 5;
+  try {
+    const q = query(
+      collection(db, 'events'),
+      where('date', '>=', startDateKey),
+      where('date', '<=', endDateKey),
+      limit(500)
+    );
+    const snap = await getDocs(q);
+    const agg = {};
+    snap.forEach(d => {
+      const ev = d.data();
+      const jid = ev.jobId;
+      if (!jid) return;
+      if (!agg[jid]) agg[jid] = { id: jid, views: 0, whatsapp: 0, call: 0, email: 0, apply: 0, clicks: 0 };
+      if (ev.type === 'job_view') agg[jid].views++;
+      if (ev.type === 'job_click' && ev.action) {
+        if (agg[jid][ev.action] != null) agg[jid][ev.action]++;
+        agg[jid].clicks++;
+      }
+    });
+    const jobs = await getAllJobs();
+    const jobsMap = {};
+    jobs.forEach(j => { jobsMap[j.id] = j; });
+    return Object.values(agg)
+      .map(a => {
+        const j = jobsMap[a.id] || {};
+        return { ...a, jobRole: j.jobRole || 'Deleted Job', companyName: j.companyName || '' };
+      })
+      .sort((x, y) => (y.clicks - x.clicks) || (y.views - x.views))
+      .slice(0, limitCount);
+  } catch (e) {
+    console.error('getTopJobsFromEvents error:', e.message);
+    return [];
+  }
+}
+
+// Aggregate traffic sources from events for a date range.
+async function getTopSourcesFromEvents(startDateKey, endDateKey) {
+  try {
+    const q = query(
+      collection(db, 'events'),
+      where('date', '>=', startDateKey),
+      where('date', '<=', endDateKey),
+      limit(1000)
+    );
+    const snap = await getDocs(q);
+    const sources = {};
+    snap.forEach(d => {
+      const ev = d.data();
+      const src = ev.source || 'direct';
+      sources[src] = (sources[src] || 0) + 1;
+    });
+    return Object.entries(sources)
+      .map(([source, count]) => ({ source, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8);
+  } catch (e) {
+    console.error('getTopSourcesFromEvents error:', e.message);
+    return [];
+  }
+}
+
+// Aggregate per-job metrics from events for date range (used by /admin/analytics/jobs).
+async function getJobMetricsFromEvents(startDateKey, endDateKey) {
+  try {
+    const q = query(
+      collection(db, 'events'),
+      where('date', '>=', startDateKey),
+      where('date', '<=', endDateKey),
+      limit(2000)
+    );
+    const snap = await getDocs(q);
+    const agg = {};
+    snap.forEach(d => {
+      const ev = d.data();
+      const jid = ev.jobId;
+      if (!jid) return;
+      if (!agg[jid]) agg[jid] = { views: 0, whatsapp: 0, call: 0, email: 0, apply: 0, share: 0, totalClicks: 0 };
+      if (ev.type === 'job_view') agg[jid].views++;
+      if (ev.type === 'job_click' && ev.action) {
+        if (agg[jid][ev.action] != null) agg[jid][ev.action]++;
+        agg[jid].totalClicks++;
+      }
+    });
+    return agg;
+  } catch (e) {
+    return {};
+  }
+}
+
+async function getWalkinMetricsFromEvents(startDateKey, endDateKey) {
+  try {
+    const q = query(
+      collection(db, 'events'),
+      where('date', '>=', startDateKey),
+      where('date', '<=', endDateKey),
+      limit(2000)
+    );
+    const snap = await getDocs(q);
+    const agg = {};
+    snap.forEach(d => {
+      const ev = d.data();
+      const wid = ev.walkinId;
+      if (!wid) return;
+      if (!agg[wid]) agg[wid] = { views: 0, whatsapp: 0, call: 0, email: 0, calendar: 0, share: 0, totalClicks: 0 };
+      if (ev.type === 'walkin_view') agg[wid].views++;
+      if (ev.type === 'walkin_click' && ev.action) {
+        if (agg[wid][ev.action] != null) agg[wid][ev.action]++;
+        agg[wid].totalClicks++;
+      }
+    });
+    return agg;
+  } catch (e) {
+    return {};
+  }
+}
+
+async function getBlogMetricsFromEvents(startDateKey, endDateKey) {
+  try {
+    const q = query(
+      collection(db, 'events'),
+      where('date', '>=', startDateKey),
+      where('date', '<=', endDateKey),
+      limit(2000)
+    );
+    const snap = await getDocs(q);
+    const agg = {};
+    snap.forEach(d => {
+      const ev = d.data();
+      const pid = ev.postId;
+      if (!pid) return;
+      if (!agg[pid]) agg[pid] = { views: 0, share: 0 };
+      if (ev.type === 'blog_view') agg[pid].views++;
+      if (ev.type === 'blog_click' && ev.action === 'share') agg[pid].share++;
+    });
+    return agg;
+  } catch (e) {
+    return {};
+  }
+}
+
+function parseDateRange(query) {
+  const today = getDateKey(0);
+  let from = query.from;
+  let to = query.to;
+  const validDate = (s) => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  if (!validDate(to)) to = today;
+  if (!validDate(from)) from = getDateKey(-6);
+  if (from > to) { const t = from; from = to; to = t; }
+  return { from, to };
+}
+
 // ===== DATABASE HELPERS =====
 
 // FIXED: Pagination now reports accurate total (previously capped at perPage).
@@ -485,24 +829,35 @@ async function getJobs(filters = {}, page = 1, perPage = 20) {
   const cached = cache.get(cacheKey);
   if (cached) return cached;
 
-  try {
+    try {
+    // NOTE: city filtering is done in JS after fetch — not via where('workLocation', ...)
+    // because jobs store full addresses ("Mumbai, Maharashtra, India") and legacy jobs
+    // lack the derived 'city' field. Filtering in JS handles both cases.
     let constraints = [];
-    if (filters.city) {
-      const cityObj = CITIES.find(c => c.slug === filters.city || c.name === filters.city);
-      if (cityObj) constraints.push(where('workLocation', '==', cityObj.name));
-    }
     if (filters.jobType) constraints.push(where('voiceType', '==', filters.jobType));
     if (filters.workMode) constraints.push(where('workMode', '==', filters.workMode));
     if (filters.shiftType) constraints.push(where('shiftType', '==', filters.shiftType));
     if (filters.company) constraints.push(where('companyName', '==', filters.company));
 
-    if (Object.keys(filters).length === 0) {
+    if (constraints.length === 0) {
       constraints.push(orderBy('timestamp', 'desc'));
     }
 
     const q = query(collection(db, 'jobs'), ...constraints);
     const snapshot = await getDocs(q);
-    const allJobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    let allJobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+    // JS-side city filter (handles new 'city' field + legacy workLocation)
+    if (filters.city) {
+      const cityObj = CITIES.find(c => c.slug === filters.city || c.name === filters.city);
+      if (cityObj) {
+        allJobs = allJobs.filter(job => {
+          if (job.city) return job.city === cityObj.name;
+          const loc = String(job.workLocation || '').toLowerCase();
+          return loc.includes(cityObj.name.toLowerCase());
+        });
+      }
+    }
 
     const start = Math.max(0, (page - 1) * perPage);
     const paginated = allJobs.slice(start, start + perPage);
@@ -776,7 +1131,10 @@ app.get('/job/:id', async (req, res) => {
         }
       }
     }
-    await updateDoc(doc(db, 'jobs', req.params.id), updates);
+        await updateDoc(doc(db, 'jobs', req.params.id), updates);
+
+    // Log view event (fire-and-forget)
+    trackEvent(req, { type: 'job_view', jobId: job.id }).catch(() => {});
 
     const meta = generateMeta(
       `${job.jobRole} at ${job.companyName}`,
@@ -863,7 +1221,10 @@ app.get('/blog/:slug', async (req, res) => {
       .filter(p => p.id !== post.id && p.category === post.category)
       .slice(0, 3);
 
-    await updateDoc(doc(db, 'blogPosts', post.id), { views: increment(1) });
+        await updateDoc(doc(db, 'blogPosts', post.id), { views: increment(1) });
+
+    // Log view event (fire-and-forget)
+    trackEvent(req, { type: 'blog_view', postId: post.id }).catch(() => {});
 
     const blogSchema = generateBlogSchema(post);
     const readTime = getReadingTime(post.content);
@@ -972,7 +1333,10 @@ app.get('/walk-in/:slug', async (req, res) => {
     walkIn.status = getWalkinStatus(walkIn.dateTimestamp, walkIn.endDateTimestamp);
     walkIn.daysUntil = getDaysUntil(walkIn.dateTimestamp, walkIn.endDateTimestamp);
     walkIn.formattedDate = formatDate(walkIn.date);
-    walkIn.formattedEndDate = walkIn.endDateTimestamp ? formatDate(walkIn.endDateTimestamp) : null;
+      walkIn.formattedEndDate = walkIn.endDateTimestamp ? formatDate(walkIn.endDateTimestamp) : null;
+
+    // Log view event (fire-and-forget)
+    trackEvent(req, { type: 'walkin_view', walkinId: walkIn.id }).catch(() => {});
 
     const meta = generateMeta(
       `${walkIn.role} Walk-in at ${walkIn.companyName}`,
@@ -1051,13 +1415,14 @@ app.get('/jobs/in/:city', async (req, res) => {
       jobTypes: ['voice', 'non-voice', 'semi-voice'],
       workModes: ['wfh', 'onsite', 'hybrid'],
       shiftTypes: ['day', 'night', 'rotational'],
-      currentFilters: { city: city.slug },
+        currentFilters: { city: city.slug },
       meta,
       currentPath: `/jobs/in/${citySlug}`,
       admin: req.session.admin || null,
       page: 1,
       pages: Math.ceil(result.total / 20) || 1,
       searchTerm: '',
+      buildQueryString: () => '',
       noIndex: result.total === 0
     });
   } catch (error) {
@@ -1088,13 +1453,14 @@ app.get('/jobs/category/:category', async (req, res) => {
       jobTypes: ['voice', 'non-voice', 'semi-voice'],
       workModes: ['wfh', 'onsite', 'hybrid'],
       shiftTypes: ['day', 'night', 'rotational'],
-      currentFilters: { type: category },
+          currentFilters: { type: category },
       meta,
       currentPath: `/jobs/category/${category}`,
       admin: req.session.admin || null,
       page: 1,
       pages: Math.ceil(result.total / 20) || 1,
-      searchTerm: ''
+      searchTerm: '',
+      buildQueryString: () => ''
     });
   } catch (error) {
     console.error('Category jobs error:', error);
@@ -1126,13 +1492,14 @@ app.get('/jobs/company/:companySlug', async (req, res) => {
       jobTypes: ['voice', 'non-voice', 'semi-voice'],
       workModes: ['wfh', 'onsite', 'hybrid'],
       shiftTypes: ['day', 'night', 'rotational'],
-      currentFilters: { company: companyName },
+           currentFilters: { company: companyName },
       meta,
       currentPath: `/jobs/company/${companySlug}`,
       admin: req.session.admin || null,
       page: 1,
       pages: Math.ceil(result.total / 20) || 1,
-      searchTerm: ''
+      searchTerm: '',
+      buildQueryString: () => ''
     });
   } catch (error) {
     console.error('Company jobs error:', error);
@@ -1288,13 +1655,30 @@ app.get('/admin-logout', (req, res) => {
 });
 
 app.get('/admin', requireAdmin, async (req, res) => {
+  const DASH_CACHE_KEY = 'admin_dashboard_data_v1';
   try {
-    const jobsSnapshot = await getDocs(collection(db, 'jobs'));
+    const cached = cache.get(DASH_CACHE_KEY);
+    if (cached) {
+      return res.render('admin-dashboard', { admin: req.session.admin, ...cached });
+    }
+
+    const todayKey = getDateKey(0);
+    const yesterdayKey = getDateKey(-1);
+    const weekStartKey = getDateKey(-6);
+
+    const [jobsSnapshot, postsSnapshot, todayStats, yesterdayStats, weekTrend, topSources, topJobsToday, topJobsWeek] = await Promise.all([
+      getDocs(collection(db, 'jobs')),
+      getDocs(collection(db, 'blogPosts')),
+      getRollup(todayKey),
+      getRollup(yesterdayKey),
+      getWeekTrend(),
+      getTopSourcesFromEvents(todayKey, todayKey),
+      getTopJobsFromEvents(todayKey, todayKey, 5),
+      getTopJobsFromEvents(weekStartKey, todayKey, 5)
+    ]);
+
     const jobs = jobsSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-
-    const postsSnapshot = await getDocs(collection(db, 'blogPosts'));
     const posts = postsSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
-
     const totalViews = jobs.reduce((sum, j) => sum + (j.views || 0), 0);
     const totalCompanies = new Set(jobs.map(j => j.companyName)).size;
 
@@ -1307,13 +1691,183 @@ app.get('/admin', requireAdmin, async (req, res) => {
       avgViewsPerJob: jobs.length > 0 ? Math.round(totalViews / jobs.length) : 0
     };
 
-    res.render('admin-dashboard', { admin: req.session.admin, stats });
+    const payload = { stats, todayStats, yesterdayStats, weekTrend, topSources, topJobsToday, topJobsWeek };
+    cache.set(DASH_CACHE_KEY, payload, 30);
+
+    res.render('admin-dashboard', { admin: req.session.admin, ...payload });
   } catch (error) {
     console.error('Admin dashboard error:', error);
     res.render('admin-dashboard', {
       admin: req.session.admin,
-      stats: { totalJobs: 0, totalPosts: 0, totalCompanies: 0, totalViews: 0, totalClicks: 0, avgViewsPerJob: 0 }
+      stats: { totalJobs: 0, totalPosts: 0, totalCompanies: 0, totalViews: 0, totalClicks: 0, avgViewsPerJob: 0 },
+      todayStats: {}, yesterdayStats: {}, weekTrend: [], topSources: [], topJobsToday: [], topJobsWeek: []
     });
+  }
+});
+
+// ===== ANALYTICS ROUTES (Wave 2) — all render admin-analytics.ejs =====
+
+app.get('/admin/analytics', requireAdmin, async (req, res) => {
+  try {
+    const todayKey = getDateKey(0);
+    const yesterdayKey = getDateKey(-1);
+    const weekStartKey = getDateKey(-6);
+
+    const [todayStats, yesterdayStats, weekTrend, topSources, topJobsWeek] = await Promise.all([
+      getRollup(todayKey),
+      getRollup(yesterdayKey),
+      getWeekTrend(),
+      getTopSourcesFromEvents(todayKey, todayKey),
+      getTopJobsFromEvents(weekStartKey, todayKey, 10)
+    ]);
+
+    res.render('admin-analytics', {
+      admin: req.session.admin,
+      currentPath: '/admin/analytics',
+      activeTab: 'overview',
+      range: { from: weekStartKey, to: todayKey },
+      todayStats, yesterdayStats, weekTrend, topSources, topJobsWeek,
+      topJobs: [], topWalkins: [], topBlog: [],
+      allJobs: [], allWalkins: [], allBlog: []
+    });
+  } catch (error) {
+    console.error('Analytics overview error:', error);
+    res.status(500).render('error', { message: 'Error loading analytics', admin: req.session.admin });
+  }
+});
+
+app.get('/admin/analytics/jobs', requireAdmin, async (req, res) => {
+  try {
+    const range = parseDateRange(req.query);
+    const [metrics, jobs] = await Promise.all([
+      getJobMetricsFromEvents(range.from, range.to),
+      getAllJobs()
+    ]);
+
+    const topJobs = jobs.map(j => {
+      const m = metrics[j.id] || { views: 0, whatsapp: 0, call: 0, email: 0, apply: 0, share: 0, totalClicks: 0 };
+      return {
+        id: j.id, jobRole: j.jobRole, companyName: j.companyName,
+        workLocation: j.workLocation,
+        views: m.views, whatsapp: m.whatsapp, call: m.call, email: m.email, apply: m.apply, share: m.share, totalClicks: m.totalClicks
+      };
+    }).filter(j => j.views > 0 || j.totalClicks > 0)
+      .sort((a, b) => (b.totalClicks - a.totalClicks) || (b.views - a.views));
+
+    res.render('admin-analytics', {
+      admin: req.session.admin,
+      currentPath: '/admin/analytics/jobs',
+      activeTab: 'jobs',
+      range,
+      todayStats: {}, yesterdayStats: {}, weekTrend: [], topSources: [],
+      topJobsWeek: [], topWalkins: [], topBlog: [],
+      topJobs, allJobs: jobs, allWalkins: [], allBlog: []
+    });
+  } catch (error) {
+    console.error('Analytics jobs error:', error);
+    res.status(500).render('error', { message: 'Error loading job analytics', admin: req.session.admin });
+  }
+});
+
+app.get('/admin/analytics/walkins', requireAdmin, async (req, res) => {
+  try {
+    const range = parseDateRange(req.query);
+    const [metrics, walkinsSnapshot] = await Promise.all([
+      getWalkinMetricsFromEvents(range.from, range.to),
+      getDocs(query(collection(db, 'walkins'), orderBy('dateTimestamp', 'desc')))
+    ]);
+
+    const walkins = walkinsSnapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+    const topWalkins = walkins.map(w => {
+      const m = metrics[w.id] || { views: 0, whatsapp: 0, call: 0, email: 0, calendar: 0, share: 0, totalClicks: 0 };
+      return {
+        id: w.id, title: w.title, companyName: w.companyName, city: w.city, slug: w.slug,
+        views: m.views, whatsapp: m.whatsapp, call: m.call, email: m.email, calendar: m.calendar, share: m.share, totalClicks: m.totalClicks
+      };
+    }).filter(w => w.views > 0 || w.totalClicks > 0)
+      .sort((a, b) => (b.totalClicks - a.totalClicks) || (b.views - a.views));
+
+    res.render('admin-analytics', {
+      admin: req.session.admin,
+      currentPath: '/admin/analytics/walkins',
+      activeTab: 'walkins',
+      range,
+      todayStats: {}, yesterdayStats: {}, weekTrend: [], topSources: [],
+      topJobsWeek: [], topJobs: [], topBlog: [],
+      topWalkins, allJobs: [], allWalkins: walkins, allBlog: []
+    });
+  } catch (error) {
+    console.error('Analytics walkins error:', error);
+    res.status(500).render('error', { message: 'Error loading walk-in analytics', admin: req.session.admin });
+  }
+});
+
+app.get('/admin/analytics/blog', requireAdmin, async (req, res) => {
+  try {
+    const range = parseDateRange(req.query);
+    const [metrics, posts] = await Promise.all([
+      getBlogMetricsFromEvents(range.from, range.to),
+      getBlogPosts()
+    ]);
+
+    const topBlog = posts.map(p => {
+      const m = metrics[p.id] || { views: 0, share: 0 };
+      return {
+        id: p.id, title: p.title, category: p.category, slug: p.slug,
+        views: m.views, share: m.share, totalClicks: m.share
+      };
+    }).filter(p => p.views > 0 || p.share > 0)
+      .sort((a, b) => (b.views - a.views) || (b.share - a.share));
+
+    res.render('admin-analytics', {
+      admin: req.session.admin,
+      currentPath: '/admin/analytics/blog',
+      activeTab: 'blog',
+      range,
+      todayStats: {}, yesterdayStats: {}, weekTrend: [], topSources: [],
+      topJobsWeek: [], topJobs: [], topWalkins: [],
+      topBlog, allJobs: [], allWalkins: [], allBlog: posts
+    });
+  } catch (error) {
+    console.error('Analytics blog error:', error);
+    res.status(500).render('error', { message: 'Error loading blog analytics', admin: req.session.admin });
+  }
+});
+
+app.get('/admin/analytics/sources', requireAdmin, async (req, res) => {
+  try {
+    const range = parseDateRange(req.query);
+    const [todaySources, rangeSources] = await Promise.all([
+      getTopSourcesFromEvents(getDateKey(0), getDateKey(0)),
+      getTopSourcesFromEvents(range.from, range.to)
+    ]);
+
+    res.render('admin-analytics', {
+      admin: req.session.admin,
+      currentPath: '/admin/analytics/sources',
+      activeTab: 'sources',
+      range,
+      todayStats: {}, yesterdayStats: {}, weekTrend: [],
+      topSources: rangeSources, topJobsWeek: [], topJobs: [], topWalkins: [], topBlog: [],
+      allJobs: [], allWalkins: [], allBlog: [],
+      todaySources
+    });
+  } catch (error) {
+    console.error('Analytics sources error:', error);
+    res.status(500).render('error', { message: 'Error loading source analytics', admin: req.session.admin });
+  }
+});
+
+app.get('/admin/activity', requireAdmin, async (req, res) => {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'admin_activity'), orderBy('timestamp', 'desc'), limit(100))
+    );
+    const activities = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    res.render('admin-activity', { admin: req.session.admin, activities, currentPath: '/admin/activity' });
+  } catch (error) {
+    console.error('Admin activity error:', error);
+    res.render('admin-activity', { admin: req.session.admin, activities: [], currentPath: '/admin/activity' });
   }
 });
 
@@ -1443,10 +1997,15 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     data.timestamp = new Date();
     data.clicks = 0;
     data.views = 0;
-    // FIXED: 60-day expiry (was 21)
+    // 60-day expiry
     if (!data.expiresAt) {
       data.expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
     }
+    // NEW: derive + store city and postalCode from workLocation
+    data.city = deriveCity(data.workLocation) || null;
+    data.postalCode = derivePostalCode(data.workLocation) || null;
+    // NEW: initialize analytics counters
+    data.metrics = { whatsapp: 0, call: 0, email: 0, apply: 0, share: 0 };
     if (data.hrNumber) data.hrNumberEncrypted = encryptData(data.hrNumber);
     if (data.hrWhatsapp) data.hrWhatsappEncrypted = encryptData(data.hrWhatsapp);
     if (data.hrEmail) data.hrEmailEncrypted = encryptData(data.hrEmail);
@@ -1470,10 +2029,13 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
     const data = req.body;
-    // FIXED: renew to 60 days on edit (was 21 or preserving stale value)
+    // 60-day expiry renewal
     if (!data.expiresAt) {
       data.expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
     }
+    // NEW: derive + store city and postalCode
+    data.city = deriveCity(data.workLocation) || null;
+    data.postalCode = derivePostalCode(data.workLocation) || null;
     if (data.hrNumber) data.hrNumberEncrypted = encryptData(data.hrNumber);
     if (data.hrWhatsapp) data.hrWhatsappEncrypted = encryptData(data.hrWhatsapp);
     if (data.hrEmail) data.hrEmailEncrypted = encryptData(data.hrEmail);
@@ -1507,6 +2069,131 @@ app.post('/admin/jobs/delete/:id', requireAdmin, async (req, res) => {
     console.error(error);
     req.flash('error', 'Error deleting job');
     res.redirect('/admin/jobs');
+  }
+});
+
+// ===== BULK JOB ACTIONS (Wave 3) =====
+app.post('/admin/jobs/bulk-delete', requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ success: false, message: 'No IDs provided' });
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try {
+        await deleteDoc(doc(db, 'jobs', id));
+        ok++;
+        try { await indexingService.notifyJobDeleted(`${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`); } catch (e) {}
+      } catch (e) { fail++; }
+    }
+    cache.flushAll();
+    return res.json({ success: true, deleted: ok, failed: fail });
+  } catch (error) {
+    console.error('Bulk delete jobs error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+app.post('/admin/jobs/bulk-extend', requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const days = parseInt(req.body.days) || 60;
+    if (ids.length === 0) return res.status(400).json({ success: false, message: 'No IDs provided' });
+    const newExpiry = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try {
+        await updateDoc(doc(db, 'jobs', id), { expiresAt: newExpiry });
+        ok++;
+      } catch (e) { fail++; }
+    }
+    cache.flushAll();
+    return res.json({ success: true, extended: ok, failed: fail, newExpiry });
+  } catch (error) {
+    console.error('Bulk extend jobs error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+app.post('/admin/jobs/bulk-verify', requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ success: false, message: 'No IDs provided' });
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try {
+        await updateDoc(doc(db, 'jobs', id), { verified: true });
+        ok++;
+      } catch (e) { fail++; }
+    }
+    cache.flushAll();
+    return res.json({ success: true, verified: ok, failed: fail });
+  } catch (error) {
+    console.error('Bulk verify jobs error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+// ===== BULK WALK-IN ACTIONS (Wave 3) =====
+app.post('/admin/walkins/bulk-delete', requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ success: false, message: 'No IDs provided' });
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try {
+        await deleteDoc(doc(db, 'walkins', id));
+        ok++;
+      } catch (e) { fail++; }
+    }
+    cache.flushAll();
+    return res.json({ success: true, deleted: ok, failed: fail });
+  } catch (error) {
+    console.error('Bulk delete walkins error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+app.post('/admin/walkins/bulk-extend', requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    const days = parseInt(req.body.days) || 7;
+    if (ids.length === 0) return res.status(400).json({ success: false, message: 'No IDs provided' });
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try {
+        const docSnap = await getDoc(doc(db, 'walkins', id));
+        if (!docSnap.exists()) { fail++; continue; }
+        const data = docSnap.data();
+        const currentEnd = data.endDateTimestamp || data.dateTimestamp || Date.now();
+        const newEnd = currentEnd + days * 24 * 60 * 60 * 1000;
+        await updateDoc(doc(db, 'walkins', id), { endDateTimestamp: newEnd });
+        ok++;
+      } catch (e) { fail++; }
+    }
+    cache.flushAll();
+    return res.json({ success: true, extended: ok, failed: fail });
+  } catch (error) {
+    console.error('Bulk extend walkins error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
+  }
+});
+
+app.post('/admin/walkins/bulk-verify', requireAdmin, async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.ids) ? req.body.ids : [];
+    if (ids.length === 0) return res.status(400).json({ success: false, message: 'No IDs provided' });
+    let ok = 0, fail = 0;
+    for (const id of ids) {
+      try {
+        await updateDoc(doc(db, 'walkins', id), { verified: true });
+        ok++;
+      } catch (e) { fail++; }
+    }
+    cache.flushAll();
+    return res.json({ success: true, verified: ok, failed: fail });
+  } catch (error) {
+    console.error('Bulk verify walkins error:', error);
+    res.status(500).json({ success: false, message: 'Server error' });
   }
 });
 
@@ -1662,8 +2349,9 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
 // ===== SITEMAP (CACHED) =====
 app.get('/sitemap.xml', async (req, res) => {
   try {
-    const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
-    const SITEMAP_KEY = 'sitemap_xml';
+        const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
+    // v2 key forces old cache to be ignored — ensures new city/category URLs appear
+    const SITEMAP_KEY = 'sitemap_xml_v2';
 
     const cached = cache.get(SITEMAP_KEY);
     if (cached) {
@@ -1880,13 +2568,18 @@ app.get('/api/search-suggestions', async (req, res) => {
   }
 });
 
+// Upgraded walk-in click tracker — now also logs full event
 app.post('/api/track-walkin-click', async (req, res) => {
   try {
     const { slug, action } = req.body;
+    if (!slug || !action) return res.status(400).json({ success: false });
     const q = query(collection(db, 'walkins'), where('slug', '==', slug));
     const snapshot = await getDocs(q);
     if (!snapshot.empty) {
-      await updateDoc(doc(db, 'walkins', snapshot.docs[0].id), { clicks: increment(1) });
+      const walkinId = snapshot.docs[0].id;
+      await updateDoc(doc(db, 'walkins', walkinId), { clicks: increment(1) });
+      // Fire full analytics event
+      trackEvent(req, { type: 'walkin_click', walkinId, action }).catch(() => {});
     }
     res.json({ success: true });
   } catch (error) {
@@ -1894,8 +2587,36 @@ app.post('/api/track-walkin-click', async (req, res) => {
   }
 });
 
+// NEW: universal event tracker (used by job-detail, walkin-detail, blog-post JS)
+app.post('/api/track-event', async (req, res) => {
+  try {
+    const { type, jobId, walkinId, postId, action, metadata } = req.body || {};
+    if (!type) return res.status(400).json({ success: false, message: 'type required' });
+    // Validate type allowlist
+    const allowedTypes = ['job_view', 'job_click', 'walkin_view', 'walkin_click', 'blog_view', 'blog_click', 'search'];
+    if (!allowedTypes.includes(type)) return res.status(400).json({ success: false });
+    trackEvent(req, { type, jobId, walkinId, postId, action, metadata }).catch(() => {});
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false });
+  }
+});
+
 app.post('/api/track-share', async (req, res) => {
-  res.json({ success: true });
+  try {
+    const { slug, platform, kind } = req.body || {};
+    if (slug) {
+      trackEvent(req, {
+        type: kind === 'walkin' ? 'walkin_click' : (kind === 'blog' ? 'blog_click' : 'job_click'),
+        [kind === 'walkin' ? 'walkinId' : (kind === 'blog' ? 'postId' : 'jobId')]: slug,
+        action: 'share',
+        metadata: { platform }
+      }).catch(() => {});
+    }
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false });
+  }
 });
 
 app.post('/api/track-filter', async (req, res) => {

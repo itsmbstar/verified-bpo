@@ -1,0 +1,1240 @@
+<%
+  // ===== SAFE INPUTS =====
+  const _tab = (typeof activeTab !== 'undefined' && activeTab) ? activeTab : 'overview';
+  const _range = (typeof range !== 'undefined' && range && range.from && range.to)
+    ? range
+    : { from: new Date(Date.now() - 6 * 86400000).toISOString().split('T')[0], to: new Date().toISOString().split('T')[0] };
+  const _todayStats = (typeof todayStats !== 'undefined' && todayStats) ? todayStats : {};
+  const _yesterdayStats = (typeof yesterdayStats !== 'undefined' && yesterdayStats) ? yesterdayStats : {};
+  const _trend = Array.isArray(typeof weekTrend !== 'undefined' && weekTrend ? weekTrend : null) ? weekTrend : [];
+  const _sources = Array.isArray(typeof topSources !== 'undefined' && topSources ? topSources : null) ? topSources : [];
+  const _todaySources = Array.isArray(typeof todaySources !== 'undefined' && todaySources ? todaySources : null) ? todaySources : [];
+  const _topJobs = Array.isArray(typeof topJobs !== 'undefined' && topJobs ? topJobs : null) ? topJobs : [];
+  const _topWalkins = Array.isArray(typeof topWalkins !== 'undefined' && topWalkins ? topWalkins : null) ? topWalkins : [];
+  const _topBlog = Array.isArray(typeof topBlog !== 'undefined' && topBlog ? topBlog : null) ? topBlog : [];
+  const _topJobsWeek = Array.isArray(typeof topJobsWeek !== 'undefined' && topJobsWeek ? topJobsWeek : null) ? topJobsWeek : [];
+
+  // ===== HELPERS =====
+  const _num = (v) => {
+    const n = Number(v);
+    return isFinite(n) ? n : 0;
+  };
+  const _delta = (today, yday) => {
+    const t = _num(today);
+    const y = _num(yday);
+    if (y === 0) return { text: t > 0 ? '↑ New' : '—', cls: t > 0 ? 'up' : 'flat' };
+    const pct = Math.round(((t - y) / y) * 100);
+    if (pct > 0) return { text: '↑ ' + pct + '%', cls: 'up' };
+    if (pct < 0) return { text: '↓ ' + Math.abs(pct) + '%', cls: 'down' };
+    return { text: '— 0%', cls: 'flat' };
+  };
+  const _fmtDate = (s) => {
+    if (!s) return '';
+    try {
+      const d = new Date(String(s) + 'T00:00:00Z');
+      if (isNaN(d.getTime())) return s;
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+    } catch (e) { return s; }
+  };
+  const _convRate = (clicks, views) => {
+    const c = _num(clicks), v = _num(views);
+    if (v === 0) return '—';
+    return ((c / v) * 100).toFixed(1) + '%';
+  };
+
+  // ===== PAGE META =====
+  const _pageTitle = {
+    overview: 'Analytics Overview',
+    jobs: 'Job Analytics',
+    walkins: 'Walk-in Analytics',
+    blog: 'Blog Analytics',
+    sources: 'Traffic Sources'
+  }[_tab] || 'Analytics';
+  const _pageDesc = {
+    overview: 'Real-time overview of traffic, clicks, and conversions',
+    jobs: 'Performance breakdown of every job posting',
+    walkins: 'Performance breakdown of walk-in drives',
+    blog: 'Performance breakdown of blog content',
+    sources: 'Where your traffic comes from'
+  }[_tab] || 'Analytics dashboard';
+
+  const _needsChart = _tab === 'overview' || _tab === 'sources';
+
+  // ===== CHART PAYLOADS (XSS-safe JSON) =====
+  const _trendJson = JSON.stringify(_trend).replace(/</g, '\\u003c');
+  const _sourcesJson = JSON.stringify(_sources).replace(/</g, '\\u003c');
+  const _todaySourcesJson = JSON.stringify(_todaySources).replace(/</g, '\\u003c');
+
+  // ===== QUERY STRING (persists range across tabs) =====
+  const _qs = '?from=' + encodeURIComponent(_range.from) + '&to=' + encodeURIComponent(_range.to);
+%>
+<%- include('partials/head', {
+  title: _pageTitle + ' | VerifiedBPO Admin',
+  description: _pageDesc,
+  noIndex: true,
+  needsChart: _needsChart,
+  currentPath: '/admin/analytics/' + (_tab === 'overview' ? '' : _tab)
+}) %>
+
+<%- include('partials/navbar') %>
+
+<main>
+  <section class="section">
+    <div class="container">
+
+      <!-- ===== HEADER ===== -->
+      <div class="an-header">
+        <div>
+          <h1>📊 <%= _pageTitle %></h1>
+          <p class="an-subtitle"><%= _pageDesc %></p>
+        </div>
+        <div class="an-header-actions">
+          <a href="/admin" class="btn btn-secondary btn-sm">← Dashboard</a>
+          <a href="/admin/jobs" class="btn btn-secondary btn-sm">Manage Jobs</a>
+        </div>
+      </div>
+
+      <!-- ===== TABS ===== -->
+      <nav class="an-tabs" aria-label="Analytics sections">
+        <a href="/admin/analytics<%= _qs %>" class="an-tab <%= _tab === 'overview' ? 'active' : '' %>">
+          <i class="fas fa-chart-pie"></i> Overview
+        </a>
+        <a href="/admin/analytics/jobs<%= _qs %>" class="an-tab <%= _tab === 'jobs' ? 'active' : '' %>">
+          <i class="fas fa-briefcase"></i> Jobs
+        </a>
+        <a href="/admin/analytics/walkins<%= _qs %>" class="an-tab <%= _tab === 'walkins' ? 'active' : '' %>">
+          <i class="fas fa-door-open"></i> Walk-ins
+        </a>
+        <a href="/admin/analytics/blog<%= _qs %>" class="an-tab <%= _tab === 'blog' ? 'active' : '' %>">
+          <i class="fas fa-newspaper"></i> Blog
+        </a>
+        <a href="/admin/analytics/sources<%= _qs %>" class="an-tab <%= _tab === 'sources' ? 'active' : '' %>">
+          <i class="fas fa-globe"></i> Sources
+        </a>
+      </nav>
+
+      <!-- ===== RANGE PICKER (only for range-aware tabs) ===== -->
+      <% if (_tab !== 'overview') { %>
+        <form method="GET" action="/admin/analytics/<%= _tab %>" class="an-range-form">
+          <div class="an-range-group">
+            <label for="from"><i class="fas fa-calendar"></i> From</label>
+            <input type="date" id="from" name="from" value="<%= _range.from %>">
+          </div>
+          <div class="an-range-group">
+            <label for="to"><i class="fas fa-calendar"></i> To</label>
+            <input type="date" id="to" name="to" value="<%= _range.to %>">
+          </div>
+          <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+          <div class="an-range-presets">
+            <button type="button" class="preset-btn" data-preset="7">Last 7 days</button>
+            <button type="button" class="preset-btn" data-preset="30">Last 30 days</button>
+            <button type="button" class="preset-btn" data-preset="90">Last 90 days</button>
+          </div>
+        </form>
+      <% } else { %>
+        <div class="an-range-badge">
+          <i class="fas fa-calendar-alt"></i>
+          <span>Showing last 7 days: <strong><%= _fmtDate(_range.from) %></strong> – <strong><%= _fmtDate(_range.to) %></strong></span>
+        </div>
+      <% } %>
+
+      <!-- ================================================ -->
+      <!-- ===== TAB: OVERVIEW ============================ -->
+      <!-- ================================================ -->
+      <% if (_tab === 'overview') {
+        const viewDelta = _delta(_todayStats.views, _yesterdayStats.views);
+        const waDelta = _delta(_todayStats.whatsapp, _yesterdayStats.whatsapp);
+        const callDelta = _delta(_todayStats.call, _yesterdayStats.call);
+        const emailDelta = _delta(_todayStats.email, _yesterdayStats.email);
+        const applyDelta = _delta(_todayStats.apply, _yesterdayStats.apply);
+        const searchDelta = _delta(_todayStats.searches, _yesterdayStats.searches);
+      %>
+        <h2 class="an-section-title">Today's Activity</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-blue"><i class="fas fa-eye"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Job Views</span>
+              <span class="kpi-value"><%= _num(_todayStats.views) %></span>
+              <span class="kpi-delta <%= viewDelta.cls %>"><%= viewDelta.text %> vs yesterday</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-green"><i class="fab fa-whatsapp"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">WhatsApp Clicks</span>
+              <span class="kpi-value"><%= _num(_todayStats.whatsapp) %></span>
+              <span class="kpi-delta <%= waDelta.cls %>"><%= waDelta.text %> vs yesterday</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-purple"><i class="fas fa-phone"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Call Clicks</span>
+              <span class="kpi-value"><%= _num(_todayStats.call) %></span>
+              <span class="kpi-delta <%= callDelta.cls %>"><%= callDelta.text %> vs yesterday</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-amber"><i class="fas fa-envelope"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Email Clicks</span>
+              <span class="kpi-value"><%= _num(_todayStats.email) %></span>
+              <span class="kpi-delta <%= emailDelta.cls %>"><%= emailDelta.text %> vs yesterday</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-cyan"><i class="fas fa-external-link-alt"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Apply Clicks</span>
+              <span class="kpi-value"><%= _num(_todayStats.apply) %></span>
+              <span class="kpi-delta <%= applyDelta.cls %>"><%= applyDelta.text %> vs yesterday</span>
+            </div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-icon kpi-indigo"><i class="fas fa-search"></i></div>
+            <div class="kpi-body">
+              <span class="kpi-label">Searches</span>
+              <span class="kpi-value"><%= _num(_todayStats.searches) %></span>
+              <span class="kpi-delta <%= searchDelta.cls %>"><%= searchDelta.text %> vs yesterday</span>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="an-section-title">Trends & Traffic</h2>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>7-Day Trend</h3>
+              <span class="chart-card-sub">Views vs Conversions</span>
+            </div>
+            <div class="chart-wrapper">
+              <% if (_trend.length > 0) { %>
+                <canvas id="overviewTrendChart"></canvas>
+              <% } else { %>
+                <div class="chart-empty">
+                  <i class="fas fa-chart-line"></i>
+                  <p>No trend data yet</p>
+                  <small>Data appears once events start flowing</small>
+                </div>
+              <% } %>
+            </div>
+          </div>
+          <div class="chart-card">
+            <div class="chart-card-header">
+              <h3>Today's Sources</h3>
+              <span class="chart-card-sub">Where visitors came from</span>
+            </div>
+            <div class="chart-wrapper">
+              <% if (_sources.length > 0) { %>
+                <canvas id="overviewSourcesChart"></canvas>
+              <% } else { %>
+                <div class="chart-empty">
+                  <i class="fas fa-globe"></i>
+                  <p>No source data yet</p>
+                  <small>Populates as visitors arrive</small>
+                </div>
+              <% } %>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="an-section-title">Top Jobs This Week</h2>
+        <% if (_topJobsWeek.length > 0) { %>
+          <div class="an-table-wrap">
+            <table class="an-table">
+              <thead>
+                <tr>
+                  <th class="an-th-rank">#</th>
+                  <th>Job</th>
+                  <th>Views</th>
+                  <th>WhatsApp</th>
+                  <th>Call</th>
+                  <th>Apply</th>
+                  <th>Clicks</th>
+                  <th>Conv.</th>
+                </tr>
+              </thead>
+              <tbody>
+                <% _topJobsWeek.slice(0, 10).forEach(function(j, i) { %>
+                  <tr>
+                    <td><span class="rank-pill"><%= i + 1 %></span></td>
+                    <td>
+                      <a href="/job/<%= j.id %>" target="_blank" class="an-link"><%= j.jobRole || 'Deleted Job' %></a>
+                      <div class="an-sub"><%= j.companyName || '' %><% if (j.workLocation) { %> · <%= j.workLocation %><% } %></div>
+                    </td>
+                    <td class="an-num"><%= _num(j.views) %></td>
+                    <td class="an-num"><%= _num(j.whatsapp) %></td>
+                    <td class="an-num"><%= _num(j.call) %></td>
+                    <td class="an-num"><%= _num(j.apply) %></td>
+                    <td class="an-num an-strong"><%= _num(j.totalClicks) %></td>
+                    <td class="an-num"><%= _convRate(j.totalClicks, j.views) %></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+          <div class="an-more">
+            <a href="/admin/analytics/jobs<%= _qs %>" class="btn btn-secondary btn-sm">View all job analytics →</a>
+          </div>
+        <% } else { %>
+          <div class="an-empty">
+            <i class="fas fa-chart-bar"></i>
+            <p>No jobs tracked this week yet</p>
+            <small>Visitors need to view job pages for data to appear</small>
+          </div>
+        <% } %>
+
+      <!-- ================================================ -->
+      <!-- ===== TAB: JOBS =============================== -->
+      <!-- ================================================ -->
+      <% } else if (_tab === 'jobs') {
+        const totalViews = _topJobs.reduce((s, j) => s + _num(j.views), 0);
+        const totalClicks = _topJobs.reduce((s, j) => s + _num(j.totalClicks), 0);
+        const totalWhatsapp = _topJobs.reduce((s, j) => s + _num(j.whatsapp), 0);
+        const totalCall = _topJobs.reduce((s, j) => s + _num(j.call), 0);
+        const avgConv = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(1) : '—';
+      %>
+        <div class="summary-row">
+          <div class="summary-card">
+            <span class="summary-label">Total Views</span>
+            <span class="summary-value"><%= totalViews.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Total Clicks</span>
+            <span class="summary-value"><%= totalClicks.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">WhatsApp</span>
+            <span class="summary-value"><%= totalWhatsapp.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Calls</span>
+            <span class="summary-value"><%= totalCall.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Avg. Conversion</span>
+            <span class="summary-value"><%= avgConv %><%= avgConv !== '—' ? '%' : '' %></span>
+          </div>
+        </div>
+
+        <h2 class="an-section-title">Job Performance <span class="an-range-tag"><%= _fmtDate(_range.from) %> – <%= _fmtDate(_range.to) %></span></h2>
+        <% if (_topJobs.length > 0) { %>
+          <div class="an-table-wrap">
+            <table class="an-table">
+              <thead>
+                <tr>
+                  <th class="an-th-rank">#</th>
+                  <th>Job</th>
+                  <th>Views</th>
+                  <th>WhatsApp</th>
+                  <th>Call</th>
+                  <th>Email</th>
+                  <th>Apply</th>
+                  <th>Clicks</th>
+                  <th>Conv.</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% _topJobs.forEach(function(j, i) { %>
+                  <tr>
+                    <td><span class="rank-pill"><%= i + 1 %></span></td>
+                    <td>
+                      <a href="/job/<%= j.id %>" target="_blank" class="an-link"><%= j.jobRole || 'Deleted Job' %></a>
+                      <div class="an-sub"><%= j.companyName || '' %><% if (j.workLocation) { %> · <%= j.workLocation %><% } %></div>
+                    </td>
+                    <td class="an-num"><%= _num(j.views) %></td>
+                    <td class="an-num"><%= _num(j.whatsapp) %></td>
+                    <td class="an-num"><%= _num(j.call) %></td>
+                    <td class="an-num"><%= _num(j.email) %></td>
+                    <td class="an-num"><%= _num(j.apply) %></td>
+                    <td class="an-num an-strong"><%= _num(j.totalClicks) %></td>
+                    <td class="an-num"><%= _convRate(j.totalClicks, j.views) %></td>
+                    <td><a href="/admin/jobs/edit/<%= j.id %>" class="an-action" title="Edit">✏️</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="an-empty">
+            <i class="fas fa-briefcase"></i>
+            <p>No job activity in this date range</p>
+            <small>Try a wider range or post more jobs</small>
+          </div>
+        <% } %>
+
+      <!-- ================================================ -->
+      <!-- ===== TAB: WALK-INS =========================== -->
+      <!-- ================================================ -->
+      <% } else if (_tab === 'walkins') {
+        const totalViews = _topWalkins.reduce((s, w) => s + _num(w.views), 0);
+        const totalClicks = _topWalkins.reduce((s, w) => s + _num(w.totalClicks), 0);
+        const totalWhatsapp = _topWalkins.reduce((s, w) => s + _num(w.whatsapp), 0);
+        const totalCall = _topWalkins.reduce((s, w) => s + _num(w.call), 0);
+        const avgConv = totalViews > 0 ? ((totalClicks / totalViews) * 100).toFixed(1) : '—';
+      %>
+        <div class="summary-row">
+          <div class="summary-card">
+            <span class="summary-label">Total Views</span>
+            <span class="summary-value"><%= totalViews.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Total Clicks</span>
+            <span class="summary-value"><%= totalClicks.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">WhatsApp</span>
+            <span class="summary-value"><%= totalWhatsapp.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Calls</span>
+            <span class="summary-value"><%= totalCall.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Avg. Conversion</span>
+            <span class="summary-value"><%= avgConv %><%= avgConv !== '—' ? '%' : '' %></span>
+          </div>
+        </div>
+
+        <h2 class="an-section-title">Walk-in Performance <span class="an-range-tag"><%= _fmtDate(_range.from) %> – <%= _fmtDate(_range.to) %></span></h2>
+        <% if (_topWalkins.length > 0) { %>
+          <div class="an-table-wrap">
+            <table class="an-table">
+              <thead>
+                <tr>
+                  <th class="an-th-rank">#</th>
+                  <th>Walk-in</th>
+                  <th>Views</th>
+                  <th>WhatsApp</th>
+                  <th>Call</th>
+                  <th>Email</th>
+                  <th>Calendar</th>
+                  <th>Clicks</th>
+                  <th>Conv.</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% _topWalkins.forEach(function(w, i) { %>
+                  <tr>
+                    <td><span class="rank-pill"><%= i + 1 %></span></td>
+                    <td>
+                      <a href="/walk-in/<%= w.slug %>" target="_blank" class="an-link"><%= w.title || 'Deleted Walk-in' %></a>
+                      <div class="an-sub"><%= w.companyName || '' %><% if (w.city) { %> · <%= w.city %><% } %></div>
+                    </td>
+                    <td class="an-num"><%= _num(w.views) %></td>
+                    <td class="an-num"><%= _num(w.whatsapp) %></td>
+                    <td class="an-num"><%= _num(w.call) %></td>
+                    <td class="an-num"><%= _num(w.email) %></td>
+                    <td class="an-num"><%= _num(w.calendar) %></td>
+                    <td class="an-num an-strong"><%= _num(w.totalClicks) %></td>
+                    <td class="an-num"><%= _convRate(w.totalClicks, w.views) %></td>
+                    <td><a href="/admin/walkins/edit/<%= w.id %>" class="an-action" title="Edit">✏️</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="an-empty">
+            <i class="fas fa-door-open"></i>
+            <p>No walk-in activity in this date range</p>
+            <small>Try a wider range or add more walk-in drives</small>
+          </div>
+        <% } %>
+
+      <!-- ================================================ -->
+      <!-- ===== TAB: BLOG =============================== -->
+      <!-- ================================================ -->
+      <% } else if (_tab === 'blog') {
+        const totalViews = _topBlog.reduce((s, p) => s + _num(p.views), 0);
+        const totalShares = _topBlog.reduce((s, p) => s + _num(p.share), 0);
+        const avgConv = totalViews > 0 ? ((totalShares / totalViews) * 100).toFixed(1) : '—';
+      %>
+        <div class="summary-row">
+          <div class="summary-card">
+            <span class="summary-label">Total Views</span>
+            <span class="summary-value"><%= totalViews.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Total Shares</span>
+            <span class="summary-value"><%= totalShares.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Avg. Share Rate</span>
+            <span class="summary-value"><%= avgConv %><%= avgConv !== '—' ? '%' : '' %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Posts with Traffic</span>
+            <span class="summary-value"><%= _topBlog.length %></span>
+          </div>
+        </div>
+
+        <h2 class="an-section-title">Blog Performance <span class="an-range-tag"><%= _fmtDate(_range.from) %> – <%= _fmtDate(_range.to) %></span></h2>
+        <% if (_topBlog.length > 0) { %>
+          <div class="an-table-wrap">
+            <table class="an-table">
+              <thead>
+                <tr>
+                  <th class="an-th-rank">#</th>
+                  <th>Post</th>
+                  <th>Views</th>
+                  <th>Shares</th>
+                  <th>Share Rate</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                <% _topBlog.forEach(function(p, i) { %>
+                  <tr>
+                    <td><span class="rank-pill"><%= i + 1 %></span></td>
+                    <td>
+                      <a href="/blog/<%= p.slug %>" target="_blank" class="an-link"><%= p.title || 'Deleted Post' %></a>
+                      <div class="an-sub"><%= p.category || 'General' %></div>
+                    </td>
+                    <td class="an-num"><%= _num(p.views) %></td>
+                    <td class="an-num an-strong"><%= _num(p.share) %></td>
+                    <td class="an-num"><%= _convRate(p.share, p.views) %></td>
+                    <td><a href="/admin/blog/edit/<%= p.id %>" class="an-action" title="Edit">✏️</a></td>
+                  </tr>
+                <% }) %>
+              </tbody>
+            </table>
+          </div>
+        <% } else { %>
+          <div class="an-empty">
+            <i class="fas fa-newspaper"></i>
+            <p>No blog activity in this date range</p>
+            <small>Try a wider range or write more posts</small>
+          </div>
+        <% } %>
+
+      <!-- ================================================ -->
+      <!-- ===== TAB: SOURCES ============================ -->
+      <!-- ================================================ -->
+      <% } else if (_tab === 'sources') {
+        const rangeTotal = _sources.reduce((s, x) => s + _num(x.count), 0);
+        const todayTotal = _todaySources.reduce((s, x) => s + _num(x.count), 0);
+      %>
+        <div class="summary-row">
+          <div class="summary-card">
+            <span class="summary-label">Events Today</span>
+            <span class="summary-value"><%= todayTotal.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Events in Range</span>
+            <span class="summary-value"><%= rangeTotal.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Unique Sources</span>
+            <span class="summary-value"><%= _sources.length %></span>
+          </div>
+        </div>
+
+        <% if (_sources.length > 0) { %>
+          <h2 class="an-section-title">Sources Breakdown <span class="an-range-tag"><%= _fmtDate(_range.from) %> – <%= _fmtDate(_range.to) %></span></h2>
+          <div class="charts-grid charts-grid-sources">
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <h3>Traffic Distribution</h3>
+              </div>
+              <div class="chart-wrapper">
+                <canvas id="sourcesDoughnut"></canvas>
+              </div>
+            </div>
+            <div class="chart-card">
+              <div class="chart-card-header">
+                <h3>Breakdown</h3>
+                <span class="chart-card-sub">Sorted by volume</span>
+              </div>
+              <div class="an-table-wrap an-table-inline">
+                <table class="an-table">
+                  <thead>
+                    <tr>
+                      <th>Source</th>
+                      <th>Events</th>
+                      <th>Share</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <% _sources.forEach(function(s) { %>
+                      <tr>
+                        <td>
+                          <span class="source-dot" style="background: <%= ({
+                            'direct': '#0F172A',
+                            'google_organic': '#0066CC',
+                            'google_jobs_widget': '#3B82F6',
+                            'internal': '#94A3B8',
+                            'referral': '#8B5CF6',
+                            'whatsapp': '#25D366',
+                            'linkedin': '#0A66C2',
+                            'facebook': '#1877F2',
+                            'instagram': '#E4405F',
+                            'twitter': '#1DA1F2',
+                            'bing_organic': '#008373',
+                            'ddg_organic': '#DE5833'
+                          }[s.source] || '#64748B') %>"></span>
+                          <%= s.source %>
+                        </td>
+                        <td class="an-num"><%= _num(s.count) %></td>
+                        <td class="an-num"><%= rangeTotal > 0 ? ((_num(s.count) / rangeTotal) * 100).toFixed(1) + '%' : '—' %></td>
+                      </tr>
+                    <% }) %>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        <% } else { %>
+          <div class="an-empty">
+            <i class="fas fa-globe"></i>
+            <p>No source data in this range</p>
+            <small>Traffic will appear here once visitors arrive</small>
+          </div>
+        <% } %>
+      <% } %>
+
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+
+<!-- ===== CHART DATA (XSS-safe JSON) ===== -->
+<script id="anTrendData" type="application/json"><%- _trendJson %></script>
+<script id="anSourcesData" type="application/json"><%- _sourcesJson %></script>
+<script id="anTodaySourcesData" type="application/json"><%- _todaySourcesJson %></script>
+
+<script>
+(function () {
+  'use strict';
+
+  // ===== RANGE PRESET BUTTONS =====
+  document.querySelectorAll('.preset-btn').forEach(function(btn) {
+    btn.addEventListener('click', function() {
+      const days = parseInt(this.getAttribute('data-preset'), 10) || 7;
+      const to = new Date();
+      const from = new Date();
+      from.setDate(from.getDate() - (days - 1));
+      const fmt = d => d.toISOString().split('T')[0];
+      const form = this.closest('form');
+      if (form) {
+        form.querySelector('input[name="from"]').value = fmt(from);
+        form.querySelector('input[name="to"]').value = fmt(to);
+        form.submit();
+      }
+    });
+  });
+
+  // ===== CHART INIT (waits for deferred Chart.js) =====
+  if (typeof Chart === 'undefined') {
+    // Chart.js not loaded (non-chart tab, or CSP blocked) — nothing to do
+    return;
+  }
+
+  // Global defaults
+  Chart.defaults.font.family = "'Inter', -apple-system, sans-serif";
+  Chart.defaults.font.size = 12;
+  Chart.defaults.color = '#64748B';
+
+  // ===== HELPERS =====
+  function parseJsonScript(id, fallback) {
+    try {
+      const el = document.getElementById(id);
+      if (!el || !el.textContent.trim()) return fallback;
+      return JSON.parse(el.textContent);
+    } catch (e) { return fallback; }
+  }
+
+  function shortDate(yyyymmdd) {
+    try {
+      const d = new Date(yyyymmdd + 'T00:00:00Z');
+      if (isNaN(d.getTime())) return yyyymmdd;
+      return d.toLocaleDateString('en-IN', { month: 'short', day: 'numeric' });
+    } catch (e) { return yyyymmdd; }
+  }
+
+  const SOURCE_COLORS = {
+    direct: '#0F172A',
+    google_organic: '#0066CC',
+    google_jobs_widget: '#3B82F6',
+    internal: '#94A3B8',
+    referral: '#8B5CF6',
+    whatsapp: '#25D366',
+    linkedin: '#0A66C2',
+    facebook: '#1877F2',
+    instagram: '#E4405F',
+    twitter: '#1DA1F2',
+    bing_organic: '#008373',
+    ddg_organic: '#DE5833'
+  };
+
+  // ===== OVERVIEW: TREND CHART =====
+  const trendCanvas = document.getElementById('overviewTrendChart');
+  if (trendCanvas) {
+    const trend = parseJsonScript('anTrendData', []);
+    if (trend.length > 0) {
+      const labels = trend.map(t => shortDate(t.date));
+      const views = trend.map(t => Number(t.views) || 0);
+      const clicks = trend.map(t => Number(t.clicks) || 0);
+
+      new Chart(trendCanvas.getContext('2d'), {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Views',
+              data: views,
+              borderColor: '#0066CC',
+              backgroundColor: 'rgba(0, 102, 204, 0.08)',
+              tension: 0.35,
+              fill: true,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              borderWidth: 2
+            },
+            {
+              label: 'Conversions',
+              data: clicks,
+              borderColor: '#10B981',
+              backgroundColor: 'rgba(16, 185, 129, 0.08)',
+              tension: 0.35,
+              fill: true,
+              pointRadius: 4,
+              pointHoverRadius: 6,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, padding: 16 } },
+            tooltip: { mode: 'index', intersect: false }
+          },
+          scales: {
+            y: { beginAtZero: true, ticks: { precision: 0 }, grid: { color: '#F1F5F9' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+  }
+
+  // ===== OVERVIEW: SOURCES DOUGHNUT =====
+  const sourcesCanvas = document.getElementById('overviewSourcesChart');
+  if (sourcesCanvas) {
+    const sources = parseJsonScript('anSourcesData', []);
+    if (sources.length > 0) {
+      new Chart(sourcesCanvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: sources.map(s => s.source),
+          datasets: [{
+            data: sources.map(s => Number(s.count) || 0),
+            backgroundColor: sources.map(s => SOURCE_COLORS[s.source] || '#64748B'),
+            borderWidth: 2,
+            borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '60%',
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, padding: 12, boxWidth: 8 } },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) {
+                  const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
+                  return ctx.label + ': ' + ctx.parsed + ' (' + pct + '%)';
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+  }
+
+  // ===== SOURCES TAB: DOUGHNUT =====
+  const sourcesDoughnut = document.getElementById('sourcesDoughnut');
+  if (sourcesDoughnut) {
+    const sources = parseJsonScript('anSourcesData', []);
+    if (sources.length > 0) {
+      new Chart(sourcesDoughnut.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+          labels: sources.map(s => s.source),
+          datasets: [{
+            data: sources.map(s => Number(s.count) || 0),
+            backgroundColor: sources.map(s => SOURCE_COLORS[s.source] || '#64748B'),
+            borderWidth: 2,
+            borderColor: '#FFFFFF'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '55%',
+          plugins: {
+            legend: { position: 'bottom', labels: { usePointStyle: true, padding: 14, boxWidth: 10 } },
+            tooltip: {
+              callbacks: {
+                label: function(ctx) {
+                  const total = ctx.dataset.data.reduce((a, b) => a + b, 0);
+                  const pct = total > 0 ? ((ctx.parsed / total) * 100).toFixed(1) : 0;
+                  return ctx.label + ': ' + ctx.parsed + ' (' + pct + '%)';
+                }
+              }
+            }
+          }
+        }
+      });
+    }
+  }
+})();
+</script>
+
+<style>
+  /* ===== HEADER ===== */
+  .an-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .an-header h1 {
+    font-size: 26px;
+    font-weight: 800;
+    color: #0F172A;
+    margin: 0 0 4px;
+    letter-spacing: -0.3px;
+  }
+  .an-subtitle {
+    font-size: 14px;
+    color: #64748B;
+    margin: 0;
+  }
+  .an-header-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+  }
+
+  /* ===== TABS ===== */
+  .an-tabs {
+    display: flex;
+    gap: 4px;
+    overflow-x: auto;
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 6px;
+    margin-bottom: 20px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .an-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #64748B;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: all 0.15s ease;
+  }
+  .an-tab:hover {
+    background: #F8FAFC;
+    color: #0F172A;
+  }
+  .an-tab.active {
+    background: #0066CC;
+    color: white;
+  }
+  .an-tab i { font-size: 13px; }
+
+  /* ===== RANGE FORM ===== */
+  .an-range-form {
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+  .an-range-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .an-range-group label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .an-range-group label i { color: #94A3B8; }
+  .an-range-group input[type="date"] {
+    padding: 8px 12px;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    font-size: 13px;
+    color: #0F172A;
+    background: #FAFAFA;
+  }
+  .an-range-group input[type="date"]:focus {
+    outline: none;
+    border-color: #0066CC;
+    background: white;
+  }
+  .an-range-presets {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+  .preset-btn {
+    padding: 6px 12px;
+    border: 1px solid #E2E8F0;
+    background: white;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .preset-btn:hover {
+    background: #EFF6FF;
+    border-color: #0066CC;
+    color: #0066CC;
+  }
+
+  .an-range-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #EFF6FF;
+    border: 1px solid #BFDBFE;
+    color: #1E40AF;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 13px;
+    margin-bottom: 20px;
+  }
+  .an-range-badge i { color: #0066CC; }
+
+  /* ===== SECTION TITLE ===== */
+  .an-section-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: #475569;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin: 32px 0 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid #E2E8F0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  .an-range-tag {
+    font-size: 11px;
+    color: #94A3B8;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* ===== KPI GRID ===== */
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+  }
+  .kpi-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 18px;
+    display: flex;
+    gap: 14px;
+    align-items: flex-start;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+  .kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+  }
+  .kpi-icon {
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: white;
+  }
+  .kpi-icon.kpi-blue { background: linear-gradient(135deg, #0066CC, #0052A3); }
+  .kpi-icon.kpi-green { background: linear-gradient(135deg, #10B981, #059669); }
+  .kpi-icon.kpi-purple { background: linear-gradient(135deg, #8B5CF6, #7C3AED); }
+  .kpi-icon.kpi-amber { background: linear-gradient(135deg, #F59E0B, #D97706); }
+  .kpi-icon.kpi-cyan { background: linear-gradient(135deg, #06B6D4, #0891B2); }
+  .kpi-icon.kpi-indigo { background: linear-gradient(135deg, #6366F1, #4F46E5); }
+  .kpi-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .kpi-label { font-size: 11px; font-weight: 600; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-value { font-size: 26px; font-weight: 800; color: #0F172A; line-height: 1.1; }
+  .kpi-delta { font-size: 11px; font-weight: 600; margin-top: 2px; }
+  .kpi-delta.up { color: #059669; }
+  .kpi-delta.down { color: #DC2626; }
+  .kpi-delta.flat { color: #94A3B8; }
+
+  /* ===== SUMMARY ROW ===== */
+  .summary-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    margin-bottom: 8px;
+  }
+  .summary-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .summary-label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #64748B;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+  .summary-value {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0F172A;
+  }
+
+  /* ===== CHARTS ===== */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 2fr 1fr;
+    gap: 20px;
+    margin-bottom: 20px;
+  }
+  .charts-grid-sources {
+    grid-template-columns: 1fr 1fr;
+  }
+  .chart-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+  }
+  .chart-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 16px;
+  }
+  .chart-card-header h3 { font-size: 15px; font-weight: 700; color: #0F172A; margin: 0; }
+  .chart-card-sub { font-size: 12px; color: #94A3B8; }
+  .chart-wrapper { position: relative; height: 280px; }
+
+  .chart-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #94A3B8;
+    text-align: center;
+  }
+  .chart-empty i { font-size: 32px; margin-bottom: 10px; opacity: 0.5; }
+  .chart-empty p { font-size: 14px; margin: 0; font-weight: 500; }
+  .chart-empty small { font-size: 11px; opacity: 0.7; }
+
+  /* ===== TABLES ===== */
+  .an-table-wrap {
+    overflow-x: auto;
+    background: white;
+    border-radius: 10px;
+    border: 1px solid #E2E8F0;
+  }
+  .an-table-inline {
+    border: none;
+    border-radius: 0;
+    background: transparent;
+  }
+  .an-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 800px;
+  }
+  .an-table thead tr {
+    background: #F8FAFC;
+    border-bottom: 2px solid #E2E8F0;
+  }
+  .an-table thead th {
+    text-align: left;
+    padding: 12px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748B;
+    white-space: nowrap;
+  }
+  .an-table tbody tr {
+    border-bottom: 1px solid #F1F5F9;
+    transition: background 0.15s ease;
+  }
+  .an-table tbody tr:hover { background: #F8FAFC; }
+  .an-table tbody tr:last-child { border-bottom: none; }
+  .an-table tbody td {
+    padding: 12px;
+    vertical-align: middle;
+  }
+  .an-th-rank { width: 48px; }
+  .an-num {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    color: #0F172A;
+    text-align: left;
+  }
+  .an-strong {
+    color: #0066CC;
+    font-weight: 700;
+  }
+  .an-link {
+    color: #0F172A;
+    text-decoration: none;
+    font-weight: 600;
+    display: block;
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .an-link:hover { color: #0066CC; text-decoration: underline; }
+  .an-sub {
+    font-size: 11px;
+    color: #94A3B8;
+    margin-top: 2px;
+  }
+  .rank-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    background: #EFF6FF;
+    color: #0066CC;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .an-action {
+    font-size: 14px;
+    text-decoration: none;
+    opacity: 0.7;
+    padding: 4px 8px;
+    border-radius: 4px;
+    transition: all 0.15s ease;
+  }
+  .an-action:hover {
+    opacity: 1;
+    background: #EFF6FF;
+  }
+  .source-dot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: 8px;
+    vertical-align: middle;
+  }
+
+  /* ===== EMPTY STATE ===== */
+  .an-empty {
+    text-align: center;
+    padding: 60px 20px;
+    background: white;
+    border-radius: 10px;
+    border: 2px dashed #E2E8F0;
+    color: #94A3B8;
+  }
+  .an-empty i { font-size: 32px; margin-bottom: 12px; opacity: 0.5; }
+  .an-empty p { font-size: 15px; font-weight: 600; color: #64748B; margin: 0 0 4px; }
+  .an-empty small { font-size: 12px; opacity: 0.8; }
+
+  .an-more {
+    text-align: right;
+    margin-top: 12px;
+  }
+
+  /* ===== RESPONSIVE ===== */
+  @media (max-width: 992px) {
+    .charts-grid,
+    .charts-grid-sources {
+      grid-template-columns: 1fr;
+    }
+  }
+  @media (max-width: 768px) {
+    .an-header {
+      flex-direction: column;
+      align-items: stretch;
+    }
+    .an-header h1 { font-size: 22px; }
+    .an-header-actions { width: 100%; }
+    .an-header-actions .btn { flex: 1; text-align: center; justify-content: center; }
+    .an-tab { padding: 8px 14px; font-size: 13px; }
+    .an-range-form { padding: 12px; }
+    .an-range-group input[type="date"] { font-size: 12px; }
+    .an-range-presets { margin-left: 0; width: 100%; }
+    .preset-btn { flex: 1; text-align: center; }
+    .kpi-grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+    .kpi-value { font-size: 22px; }
+    .kpi-icon { width: 36px; height: 36px; font-size: 15px; }
+    .chart-wrapper { height: 220px; }
+    .an-table { font-size: 12px; }
+    .an-table thead th, .an-table tbody td { padding: 8px; }
+    .an-link { max-width: 180px; }
+  }
+  @media (max-width: 480px) {
+    .kpi-grid { grid-template-columns: 1fr; }
+    .summary-row { grid-template-columns: 1fr 1fr; }
+    .an-tab { padding: 8px 10px; font-size: 12px; }
+    .an-tab i { display: none; }
+  }
+</style>

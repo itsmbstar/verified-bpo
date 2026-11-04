@@ -1,4 +1,4 @@
-<%- include('partials/head', { 
+<%- include('partials/head', {
   title: 'Manage Walk-In Drives - Admin | VerifiedBPO',
   description: 'Manage walk-in drives on VerifiedBPO.',
   noIndex: true,
@@ -7,10 +7,43 @@
 
 <%- include('partials/navbar') %>
 
+<%
+  const safeWalkins = (typeof walkins !== 'undefined' && Array.isArray(walkins)) ? walkins : [];
+
+  // Date formatter — accept Firestore Timestamp, epoch, ISO string, or Date
+  const fmtDate = (ts) => {
+    if (ts == null) return '';
+    let d = null;
+    if (typeof ts?.toDate === 'function') d = ts.toDate();
+    else if (ts instanceof Date) d = ts;
+    else if (typeof ts === 'number') d = new Date(ts);
+    else if (typeof ts === 'string') d = new Date(ts);
+    else if (typeof ts === 'object' && typeof ts.seconds === 'number') d = new Date(ts.seconds * 1000);
+    if (!d || isNaN(d.getTime())) return '';
+    return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+  };
+
+  // Sort-rank for status column (today = 0 highest priority, expired = 2 lowest)
+  const statusRank = (s) => (s === 'today' ? 0 : s === 'upcoming' ? 1 : 2);
+
+  // Metrics accessor (falls back to 0 for legacy walk-ins without a metrics object)
+  const metricsOf = (w) => {
+    const m = w.metrics || {};
+    return {
+      views: w.views || 0,
+      whatsapp: m.whatsapp || 0,
+      call: m.call || 0,
+      email: m.email || 0,
+      calendar: m.calendar || 0,
+      share: m.share || 0
+    };
+  };
+%>
+
 <main>
   <section class="section">
     <div class="container">
-      <!-- Flash Messages -->
+
       <% if (flash && flash.success) { %>
         <div class="alert alert-success"><%- flash.success %></div>
       <% } %>
@@ -18,38 +51,89 @@
         <div class="alert alert-error"><%- flash.error %></div>
       <% } %>
 
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
-        <h1 style="font-size: 24px; font-weight: 700;">Manage Walk-In Drives (<%= walkins ? walkins.length : 0 %>)</h1>
-        <a href="/admin/walkins/add" class="btn btn-primary">+ Add Walk-In</a>
+      <!-- Header -->
+      <div class="jobs-header">
+        <div>
+          <h1>Manage Walk-In Drives <span class="count-badge"><%= safeWalkins.length %></span></h1>
+          <p class="jobs-subtitle">Track status, edit, or bulk-delete walk-in listings</p>
+        </div>
+        <div class="jobs-header-actions">
+          <a href="/admin/analytics/walkins" class="btn btn-secondary">📊 Analytics</a>
+          <a href="/admin/walkins/add" class="btn btn-primary">+ Add Walk-In</a>
+        </div>
       </div>
 
-      <% if (walkins && walkins.length > 0) { %>
-        <div style="overflow-x: auto;">
-          <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+      <!-- Filter bar -->
+      <form method="GET" action="/admin/walkins" class="jobs-filter-bar">
+        <div class="filter-input-group">
+          <i class="fas fa-search"></i>
+          <input type="text" name="search" value="<%= typeof search !== 'undefined' && search ? search : '' %>" placeholder="Search by title, company, or city..." class="filter-input">
+        </div>
+        <button type="submit" class="btn btn-primary btn-sm">Search</button>
+        <% if (typeof search !== 'undefined' && search) { %>
+          <a href="/admin/walkins" class="btn btn-secondary btn-sm">Clear</a>
+        <% } %>
+        <a href="/walk-in-jobs" target="_blank" class="btn btn-secondary btn-sm">View Public</a>
+      </form>
+
+      <!-- Walk-ins table -->
+      <% if (safeWalkins.length > 0) { %>
+        <div class="table-container">
+          <table class="jobs-table" id="walkinsTable">
             <thead>
-              <tr style="background: #F3F4F6; border-bottom: 2px solid #D1D5DB;">
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Title</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Company</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600;">City</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Date</th>
-                <th style="padding: 12px; text-align: left; font-weight: 600;">Status</th>
-                <th style="padding: 12px; text-align: center; font-weight: 600;">Action</th>
+              <tr>
+                <th class="th-checkbox">
+                  <input type="checkbox" id="selectAll" title="Select all">
+                </th>
+                <th class="sortable" data-sort="text" data-col="0">Title <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="text" data-col="1">Company <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="text" data-col="2">City <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="date" data-col="3">Date <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="4">Status <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="5">Views <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="6">WhatsApp <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="7">Calls <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="8">Email <i class="fas fa-sort"></i></th>
+                <th class="th-actions">Actions</th>
               </tr>
             </thead>
             <tbody>
-              <% walkins.forEach(walkin => { %>
-                <tr style="border-bottom: 1px solid #E5E7EB;">
-                  <td style="padding: 12px;"><strong><%= walkin.title %></strong></td>
-                  <td style="padding: 12px;"><%= walkin.companyName %></td>
-                  <td style="padding: 12px;"><%= walkin.city %></td>
-                  <td style="padding: 12px;"><%= new Date(walkin.dateTimestamp).toLocaleDateString('en-IN') %></td>
-                  <td style="padding: 12px;">
-                    <span class="status-badge <%= walkin.status || 'expired' %>"><%= (walkin.status || 'expired').toUpperCase() %></span>
+              <% safeWalkins.forEach(function(walkin) {
+                const m = metricsOf(walkin);
+                const status = walkin.status || 'expired';
+                const startStr = fmtDate(walkin.dateTimestamp);
+                const endStr = walkin.endDateTimestamp ? fmtDate(walkin.endDateTimestamp) : '';
+                const dateLabel = endStr && endStr !== startStr ? (startStr + ' – ' + endStr) : startStr;
+              %>
+                <tr data-id="<%= walkin.id %>">
+                  <td class="td-checkbox">
+                    <input type="checkbox" class="row-checkbox" value="<%= walkin.id %>" data-title="<%= walkin.title %>">
                   </td>
-                  <td style="padding: 12px; text-align: center;">
-                    <a href="/admin/walkins/edit/<%= walkin.id %>" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px; text-decoration: none;">Edit</a>
-                    <form method="POST" action="/admin/walkins/delete/<%= walkin.id %>" style="display:inline;" onsubmit="return confirm('Delete this walk-in drive?')">
-                      <button type="submit" class="btn btn-secondary" style="padding: 6px 12px; font-size: 12px; background: #FEE2E2; color: #991B1B; border: none; cursor: pointer;">Delete</button>
+                  <td>
+                    <a href="/walk-in/<%= walkin.slug %>" target="_blank" class="job-link"><%= walkin.title %></a>
+                    <% if (walkin.verified) { %><span class="verified-dot" title="Verified">✓</span><% } %>
+                    <div class="row-sub"><%= walkin.role || '' %></div>
+                  </td>
+                  <td class="td-muted"><%= walkin.companyName || '—' %></td>
+                  <td class="td-muted"><%= walkin.city || '—' %></td>
+                  <td class="td-date" data-timestamp="<%= walkin.dateTimestamp || 0 %>">
+                    <div class="date-main"><%= dateLabel || '—' %></div>
+                    <div class="date-sub"><%= walkin.time || '' %></div>
+                  </td>
+                  <td data-status-rank="<%= statusRank(status) %>">
+                    <span class="status-badge <%= status %>"><%= status.toUpperCase() %></span>
+                    <% if (walkin.daysUntil && (status === 'upcoming' || status === 'today')) { %>
+                      <div class="date-sub"><%= walkin.daysUntil %></div>
+                    <% } %>
+                  </td>
+                  <td class="td-num"><%= m.views %></td>
+                  <td class="td-num"><%= m.whatsapp %></td>
+                  <td class="td-num"><%= m.call %></td>
+                  <td class="td-num"><%= m.email %></td>
+                  <td class="td-actions">
+                    <a href="/admin/walkins/edit/<%= walkin.id %>" class="btn-action btn-edit" title="Edit">✏️</a>
+                    <form method="POST" action="/admin/walkins/delete/<%= walkin.id %>" style="display:inline;" onsubmit="return confirm('Delete this walk-in drive? This cannot be undone.')">
+                      <button type="submit" class="btn-action btn-delete" title="Delete">🗑️</button>
                     </form>
                   </td>
                 </tr>
@@ -58,23 +142,321 @@
           </table>
         </div>
       <% } else { %>
-        <div style="text-align: center; padding: 40px; color: #6B7280;">
-          <p>No walk-in drives yet. <a href="/admin/walkins/add" style="color: #0066CC; font-weight: 600;">Add your first walk-in drive</a></p>
+        <div class="empty-state">
+          <i class="fas fa-door-open fa-3x"></i>
+          <h3>No walk-in drives found</h3>
+          <p><% if (typeof search !== 'undefined' && search) { %>No matches for "<strong><%= search %></strong>". <a href="/admin/walkins">Clear search</a>.<% } else { %>Post your first walk-in drive to get started.<% } %></p>
+          <a href="/admin/walkins/add" class="btn btn-primary">+ Add Walk-In</a>
         </div>
       <% } %>
+
     </div>
   </section>
 </main>
 
+<!-- Bulk action bar (hidden until selection) -->
+<div class="bulk-bar" id="bulkBar" hidden>
+  <div class="bulk-info">
+    <strong><span id="bulkCount">0</span></strong> selected
+  </div>
+  <div class="bulk-actions">
+    <button type="button" class="bulk-btn bulk-btn-extend" id="bulkExtendBtn" title="Coming in Wave 3">
+      ⏳ Extend drive
+    </button>
+    <button type="button" class="bulk-btn bulk-btn-verify" id="bulkVerifyBtn" title="Coming in Wave 3">
+      ✓ Verify
+    </button>
+    <button type="button" class="bulk-btn bulk-btn-delete" id="bulkDeleteBtn">
+      🗑️ Delete
+    </button>
+    <button type="button" class="bulk-btn bulk-btn-cancel" id="bulkCancelBtn">
+      ✕ Cancel
+    </button>
+  </div>
+</div>
+
 <%- include('partials/footer') %>
 
 <style>
-  .status-badge { display: inline-block; padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
-  .status-badge.upcoming { background: #DBEAFE; color: #1E40AF; }
-  .status-badge.today { background: #FEE2E2; color: #991B1B; animation: pulse 2s infinite; }
-  .status-badge.expired { background: #E5E7EB; color: #6B7280; }
-  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
-  .alert { padding: 12px 16px; border-radius: 4px; margin-bottom: 16px; }
+  .alert { padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
   .alert-success { background: #DCFCE7; color: #166534; border-left: 4px solid #16A34A; }
   .alert-error { background: #FEE2E2; color: #991B1B; border-left: 4px solid #DC2626; }
+
+  .jobs-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .jobs-header h1 { font-size: 24px; font-weight: 700; color: #0F172A; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  .count-badge { background: #EFF6FF; color: #0066CC; font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 12px; }
+  .jobs-subtitle { font-size: 13px; color: #64748B; margin: 0; }
+  .jobs-header-actions { display: flex; gap: 8px; flex-shrink: 0; }
+
+  .jobs-filter-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-input-group {
+    flex: 1;
+    min-width: 220px;
+    display: flex;
+    align-items: center;
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 0 12px;
+  }
+  .filter-input-group:focus-within { border-color: #0066CC; box-shadow: 0 0 0 3px rgba(0,102,204,0.1); }
+  .filter-input-group i { color: #94A3B8; font-size: 13px; }
+  .filter-input { flex: 1; border: none; outline: none; padding: 10px 8px; font-size: 14px; background: transparent; }
+
+  .table-container { overflow-x: auto; background: white; border-radius: 10px; border: 1px solid #E2E8F0; }
+  .jobs-table { width: 100%; border-collapse: collapse; font-size: 13px; min-width: 1100px; }
+  .jobs-table thead tr { background: #F8FAFC; border-bottom: 2px solid #E2E8F0; }
+  .jobs-table thead th {
+    padding: 12px;
+    text-align: left;
+    font-weight: 700;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #64748B;
+    white-space: nowrap;
+  }
+  .jobs-table thead th.sortable { cursor: pointer; user-select: none; }
+  .jobs-table thead th.sortable:hover { color: #0066CC; background: #EFF6FF; }
+  .jobs-table thead th.sortable i { font-size: 10px; opacity: 0.4; margin-left: 4px; }
+  .jobs-table thead th.sorted-asc i, .jobs-table thead th.sorted-desc i { opacity: 1; color: #0066CC; }
+  .jobs-table thead th.sorted-asc i::before { content: '\f0de'; }
+  .jobs-table thead th.sorted-desc i::before { content: '\f0dd'; }
+
+  .jobs-table tbody tr { border-bottom: 1px solid #F1F5F9; transition: background 0.15s ease; }
+  .jobs-table tbody tr:hover { background: #F8FAFC; }
+  .jobs-table tbody tr.row-selected { background: #EFF6FF; }
+  .jobs-table tbody td { padding: 12px; vertical-align: middle; }
+
+  .th-checkbox, .td-checkbox { width: 36px; text-align: center; padding: 0 0 0 12px !important; }
+  .row-checkbox, #selectAll { width: 16px; height: 16px; cursor: pointer; }
+
+  .job-link { color: #0F172A; text-decoration: none; font-weight: 600; font-size: 13px; display: block; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .job-link:hover { color: #0066CC; text-decoration: underline; }
+  .row-sub { font-size: 11px; color: #94A3B8; margin-top: 2px; }
+  .verified-dot {
+    display: inline-block; margin-left: 6px;
+    background: #DCFCE7; color: #166534;
+    width: 16px; height: 16px; border-radius: 50%;
+    text-align: center; font-size: 10px; line-height: 16px;
+    font-weight: 700; vertical-align: middle;
+  }
+  .td-muted { color: #64748B; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .td-num { color: #0F172A; font-weight: 600; text-align: left; font-variant-numeric: tabular-nums; }
+  .td-date { white-space: nowrap; }
+  .date-main { font-weight: 600; color: #0F172A; font-size: 12px; }
+  .date-sub { font-size: 11px; color: #94A3B8; margin-top: 2px; }
+
+  .status-badge { display: inline-block; padding: 4px 10px; border-radius: 12px; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.3px; }
+  .status-badge.upcoming { background: #DBEAFE; color: #1E40AF; }
+  .status-badge.today { background: #FEE2E2; color: #991B1B; animation: pulse 2s infinite; }
+  .status-badge.expired { background: #F1F5F9; color: #94A3B8; }
+  @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.6; } 100% { opacity: 1; } }
+
+  .th-actions, .td-actions { text-align: right; padding-right: 16px !important; white-space: nowrap; }
+  .btn-action {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px;
+    background: #F8FAFC; border: 1px solid #E2E8F0;
+    border-radius: 6px; cursor: pointer;
+    font-size: 14px; text-decoration: none;
+    margin-left: 4px; transition: all 0.15s ease;
+  }
+  .btn-action:hover { background: #EFF6FF; border-color: #0066CC; }
+  .btn-delete:hover { background: #FEE2E2; border-color: #DC2626; }
+
+  .empty-state {
+    text-align: center; padding: 60px 20px;
+    background: white; border-radius: 10px;
+    border: 2px dashed #E2E8F0; color: #64748B;
+  }
+  .empty-state i { color: #94A3B8; margin-bottom: 16px; }
+  .empty-state h3 { font-size: 18px; color: #0F172A; margin: 0 0 8px; }
+  .empty-state p { margin: 0 0 20px; font-size: 14px; }
+  .empty-state a { color: #0066CC; text-decoration: none; font-weight: 600; }
+
+  /* Bulk action bar */
+  .bulk-bar {
+    position: fixed; bottom: 24px; left: 50%;
+    transform: translateX(-50%);
+    background: #0F172A; color: white;
+    border-radius: 10px; padding: 12px 16px;
+    display: flex; align-items: center; gap: 20px;
+    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+    z-index: 9000; max-width: calc(100vw - 40px);
+    flex-wrap: wrap;
+  }
+  .bulk-bar[hidden] { display: none; }
+  .bulk-info { font-size: 13px; color: rgba(255,255,255,0.85); white-space: nowrap; }
+  .bulk-info strong { color: white; font-size: 15px; }
+  .bulk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .bulk-btn {
+    padding: 8px 14px; border-radius: 6px; border: none;
+    cursor: pointer; font-size: 13px; font-weight: 600;
+    transition: all 0.15s ease; white-space: nowrap;
+  }
+  .bulk-btn-delete { background: #DC2626; color: white; }
+  .bulk-btn-delete:hover { background: #B91C1C; }
+  .bulk-btn-extend, .bulk-btn-verify { background: #475569; color: white; opacity: 0.7; cursor: not-allowed; }
+  .bulk-btn-cancel { background: transparent; color: rgba(255,255,255,0.75); border: 1px solid rgba(255,255,255,0.2); }
+  .bulk-btn-cancel:hover { background: rgba(255,255,255,0.1); color: white; }
+  .row-checkbox:disabled, #selectAll:disabled { cursor: not-allowed; opacity: 0.5; }
+
+  @media (max-width: 768px) {
+    .jobs-header { flex-direction: column; align-items: stretch; }
+    .jobs-header-actions { width: 100%; }
+    .jobs-header-actions .btn { flex: 1; justify-content: center; }
+    .bulk-bar { bottom: 12px; padding: 10px 12px; gap: 10px; width: calc(100vw - 24px); }
+    .bulk-info { width: 100%; text-align: center; }
+    .bulk-actions { width: 100%; justify-content: center; }
+    .bulk-btn { padding: 7px 12px; font-size: 12px; }
+  }
 </style>
+
+<script>
+(function () {
+  'use strict';
+
+  const selectAll = document.getElementById('selectAll');
+  const checkboxes = Array.from(document.querySelectorAll('.row-checkbox'));
+  const bulkBar = document.getElementById('bulkBar');
+  const bulkCount = document.getElementById('bulkCount');
+  const bulkDeleteBtn = document.getElementById('bulkDeleteBtn');
+  const bulkExtendBtn = document.getElementById('bulkExtendBtn');
+  const bulkVerifyBtn = document.getElementById('bulkVerifyBtn');
+  const bulkCancelBtn = document.getElementById('bulkCancelBtn');
+  const table = document.getElementById('walkinsTable');
+
+  // ===== SELECT ALL / PER-ROW =====
+  function getSelected() { return checkboxes.filter(cb => cb.checked); }
+  function updateBulkBar() {
+    const sel = getSelected();
+    const total = checkboxes.length;
+    if (sel.length === 0) {
+      bulkBar.hidden = true;
+      document.querySelectorAll('.jobs-table tbody tr').forEach(tr => tr.classList.remove('row-selected'));
+    } else {
+      bulkBar.hidden = false;
+      bulkCount.textContent = sel.length;
+      document.querySelectorAll('.jobs-table tbody tr').forEach(tr => {
+        const cb = tr.querySelector('.row-checkbox');
+        tr.classList.toggle('row-selected', cb && cb.checked);
+      });
+    }
+    if (selectAll) {
+      selectAll.checked = sel.length === total && total > 0;
+      selectAll.indeterminate = sel.length > 0 && sel.length < total;
+    }
+  }
+  if (selectAll) {
+    selectAll.addEventListener('change', function () {
+      checkboxes.forEach(cb => { cb.checked = this.checked; });
+      updateBulkBar();
+    });
+  }
+  checkboxes.forEach(cb => cb.addEventListener('change', updateBulkBar));
+
+  if (bulkCancelBtn) {
+    bulkCancelBtn.addEventListener('click', () => {
+      checkboxes.forEach(cb => { cb.checked = false; });
+      if (selectAll) { selectAll.checked = false; selectAll.indeterminate = false; }
+      updateBulkBar();
+    });
+  }
+
+  // ===== BULK DELETE (parallel calls to existing single-delete) =====
+  if (bulkDeleteBtn) {
+    bulkDeleteBtn.addEventListener('click', async () => {
+      const sel = getSelected();
+      if (sel.length === 0) return;
+      if (!confirm('Delete ' + sel.length + ' walk-in' + (sel.length > 1 ? 's' : '') + '? This cannot be undone.')) return;
+
+      bulkDeleteBtn.disabled = true;
+      bulkDeleteBtn.textContent = 'Deleting…';
+      bulkCancelBtn.disabled = true;
+      checkboxes.forEach(cb => { cb.disabled = true; });
+      if (selectAll) selectAll.disabled = true;
+
+      const ids = sel.map(cb => cb.value);
+      for (const id of ids) {
+        try {
+          await fetch('/admin/walkins/delete/' + encodeURIComponent(id), {
+            method: 'POST',
+            credentials: 'same-origin',
+            redirect: 'manual'
+          });
+        } catch (e) { /* non-fatal, continue */ }
+      }
+      window.location.reload();
+    });
+  }
+
+  if (bulkExtendBtn) {
+    bulkExtendBtn.addEventListener('click', () => {
+      alert('Bulk extend will ship in Wave 3 (next server.js patch).\n\nThe button is ready — the endpoint just needs to be added.');
+    });
+  }
+  if (bulkVerifyBtn) {
+    bulkVerifyBtn.addEventListener('click', () => {
+      alert('Bulk verify will ship in Wave 3 (next server.js patch).\n\nThe button is ready — the endpoint just needs to be added.');
+    });
+  }
+
+  // ===== SORTABLE COLUMNS =====
+  if (table) {
+    let lastCol = -1, lastDir = 'asc';
+    table.querySelectorAll('th.sortable').forEach(th => {
+      th.addEventListener('click', function () {
+        const colIdx = parseInt(this.dataset.col, 10);
+        const type = this.dataset.sort;
+        const dir = (lastCol === colIdx && lastDir === 'asc') ? 'desc' : 'asc';
+        lastCol = colIdx;
+        lastDir = dir;
+
+        table.querySelectorAll('th.sortable').forEach(h => h.classList.remove('sorted-asc', 'sorted-desc'));
+        this.classList.add(dir === 'asc' ? 'sorted-asc' : 'sorted-desc');
+
+        const tbody = table.querySelector('tbody');
+        const rows = Array.from(tbody.querySelectorAll('tr'));
+        const targetCol = colIdx + 1; // +1 for checkbox column
+
+        rows.sort((a, b) => {
+          const aCell = a.children[targetCol];
+          const bCell = b.children[targetCol];
+          if (!aCell || !bCell) return 0;
+
+          if (type === 'num') {
+            // status column uses data-status-rank, others use numeric text
+            const aVal = parseFloat(aCell.dataset.statusRank ?? aCell.textContent.replace(/[^\d.-]/g, '')) || 0;
+            const bVal = parseFloat(bCell.dataset.statusRank ?? bCell.textContent.replace(/[^\d.-]/g, '')) || 0;
+            return dir === 'asc' ? aVal - bVal : bVal - aVal;
+          }
+          if (type === 'date') {
+            const aVal = parseInt(aCell.dataset.timestamp, 10) || 0;
+            const bVal = parseInt(bCell.dataset.timestamp, 10) || 0;
+            return dir === 'asc' ? aVal - bVal : bVal - aVal;
+          }
+          // text
+          const aVal = (aCell.textContent || '').trim().toLowerCase();
+          const bVal = (bCell.textContent || '').trim().toLowerCase();
+          if (aVal < bVal) return dir === 'asc' ? -1 : 1;
+          if (aVal > bVal) return dir === 'asc' ? 1 : -1;
+          return 0;
+        });
+
+        rows.forEach(r => tbody.appendChild(r));
+        updateBulkBar();
+      });
+    });
+  }
+
+  updateBulkBar();
+})();
+</script>

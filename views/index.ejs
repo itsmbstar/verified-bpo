@@ -324,10 +324,20 @@
   (function() {
     'use strict';
 
-      // Search functionality
+        // Search functionality
     window.searchJobs = function() {
       const searchTerm = document.getElementById('searchInput').value.trim();
       if (searchTerm === '') return;
+
+      // Fire analytics event (non-blocking — don't wait for it)
+      try {
+        fetch('/api/track-event', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'search', metadata: { query: searchTerm } })
+        }).catch(function() {});
+      } catch (e) {}
+
       window.location.href = '/jobs?search=' + encodeURIComponent(searchTerm);
     };
 
