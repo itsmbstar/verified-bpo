@@ -1131,7 +1131,9 @@ app.get('/job/:id', async (req, res) => {
         }
       }
     }
-        await updateDoc(doc(db, 'jobs', req.params.id), updates);
+        updateDoc(doc(db, 'jobs', req.params.id), updates).catch(e => {
+  console.error('View increment failed:', e.message);
+});
 
     // Log view event (fire-and-forget)
     trackEvent(req, { type: 'job_view', jobId: job.id }).catch(() => {});
@@ -1148,8 +1150,15 @@ app.get('/job/:id', async (req, res) => {
       { name: job.jobRole || 'Job', url: `/job/${job.id}` }
     ], process.env.SITE_URL);
 
-    const similarResult = await getJobs({ city: job.city || job.workLocation }, 1, 5);
-
+    let similarResult = { jobs: [] };
+try {
+  similarResult = await Promise.race([
+    getJobs({ city: job.city || job.workLocation }, 1, 5),
+    new Promise(resolve => setTimeout(() => resolve({ jobs: [] }), 3000))
+  ]);
+} catch (e) {
+  console.error('Similar jobs failed:', e.message);
+}
     res.render('job-detail', {
       job,
       similarJobs: similarResult.jobs || [],
@@ -1221,8 +1230,9 @@ app.get('/blog/:slug', async (req, res) => {
       .filter(p => p.id !== post.id && p.category === post.category)
       .slice(0, 3);
 
-        await updateDoc(doc(db, 'blogPosts', post.id), { views: increment(1) });
-
+        updateDoc(doc(db, 'blogPosts', post.id), { views: increment(1) }).catch(e => {
+  console.error('Blog view increment failed:', e.message);
+});
     // Log view event (fire-and-forget)
     trackEvent(req, { type: 'blog_view', postId: post.id }).catch(() => {});
 
