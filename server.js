@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const path = require('path');
 const dotenv = require('dotenv');
 const session = require('express-session');
@@ -140,9 +140,9 @@ let db;
 try {
   const firebaseApp = initializeApp(firebaseConfig);
   db = getFirestore(firebaseApp);
-  console.log('✅ Firebase initialized');
+  console.log('âœ… Firebase initialized');
 } catch (error) {
-  console.error('❌ Firebase error:', error);
+  console.error('âŒ Firebase error:', error);
   process.exit(1);
 }
 
@@ -333,7 +333,7 @@ function generateJobSchema(job) {
   const addressLocality = locationParts[0] || job.city || 'India';
   const addressRegion = locationParts[1] || '';
 
-  // Employment type — schema.org valid enums
+  // Employment type â€” schema.org valid enums
   const employmentTypeMap = {
     'full_time': 'FULL_TIME',
     'full-time': 'FULL_TIME',
@@ -356,15 +356,15 @@ function generateJobSchema(job) {
   const jtRaw = String(job.jobType || 'FULL_TIME').toLowerCase().trim();
   const employmentType = employmentTypeMap[jtRaw] || 'FULL_TIME';
 
-    // Salary parser — handles "2-3 LPA", "2.5 Lakh", "30k", "25000", "16,000 – ₹18,000 in-hand per month"
+    // Salary parser â€” handles "2-3 LPA", "2.5 Lakh", "30k", "25000", "16,000 â€“ â‚¹18,000 in-hand per month"
   function parseSalary(pkg) {
     if (!pkg) return null;
-    const s = String(pkg).toLowerCase().replace(/[₹$,]/g, '').replace(/\s+/g, ' ').trim();
+    const s = String(pkg).toLowerCase().replace(/[â‚¹$,]/g, '').replace(/\s+/g, ' ').trim();
     const isPerMonth = /per\s*month|monthly|in-hand|\/\s*mo\b|pm\b/i.test(pkg);
     const isPerYear = /per\s*year|yearly|annual|\bpa\b|lpa|lakh/i.test(pkg);
 
     // Range match: "16000 18000", "2-3 lpa", "16k 18k"
-    let m = s.match(/(\d+\.?\d*)\s*(?:-|to|–)\s*(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
+    let m = s.match(/(\d+\.?\d*)\s*(?:-|to|â€“)\s*(\d+\.?\d*)\s*(lpa|lakhs?|lacs?|l|k|thousand)?/i);
     if (m) {
       const min = parseFloat(m[1]);
       const max = parseFloat(m[2]);
@@ -822,7 +822,7 @@ function parseDateRange(query) {
 // ===== DATABASE HELPERS =====
 
 // FIXED: Pagination now reports accurate total (previously capped at perPage).
-// Note: fetches all matching docs then slices in memory — safe for <1000 jobs.
+// Note: fetches all matching docs then slices in memory â€” safe for <1000 jobs.
 // For larger collections, switch to Firestore count() + cursor pagination.
 async function getJobs(filters = {}, page = 1, perPage = 20) {
   const cacheKey = `jobs_${JSON.stringify(filters)}_${page}_${perPage}`;
@@ -830,7 +830,7 @@ async function getJobs(filters = {}, page = 1, perPage = 20) {
   if (cached) return cached;
 
     try {
-    // NOTE: city filtering is done in JS after fetch — not via where('workLocation', ...)
+    // NOTE: city filtering is done in JS after fetch â€” not via where('workLocation', ...)
     // because jobs store full addresses ("Mumbai, Maharashtra, India") and legacy jobs
     // lack the derived 'city' field. Filtering in JS handles both cases.
     let constraints = [];
@@ -1102,7 +1102,7 @@ app.get('/jobs', async (req, res) => {
   }
 });
 
-// Job detail — XSS-safe JSON-LD + auto-renew on low expiry
+// Job detail â€” XSS-safe JSON-LD + auto-renew on low expiry
 app.get('/job/:id', async (req, res) => {
   try {
     const jobDoc = await getDoc(doc(db, 'jobs', req.params.id));
@@ -1403,7 +1403,7 @@ app.get('/privacy', (req, res) => {
 
 // ===== PROGRAMMATIC SEO PAGES =====
 
-// FIXED: currentFilters now uses slug (was city.name — broke dropdown)
+// FIXED: currentFilters now uses slug (was city.name â€” broke dropdown)
 app.get('/jobs/in/:city', async (req, res) => {
   try {
     const citySlug = req.params.city;
@@ -1441,7 +1441,7 @@ app.get('/jobs/in/:city', async (req, res) => {
   }
 });
 
-// FIXED: currentFilters uses `type` (was jobType — broke dropdown)
+// FIXED: currentFilters uses `type` (was jobType â€” broke dropdown)
 app.get('/jobs/category/:category', async (req, res) => {
   try {
     const category = req.params.category;
@@ -1517,7 +1517,7 @@ app.get('/jobs/company/:companySlug', async (req, res) => {
   }
 });
 
-// ===== NEW: Programmatic SEO — /jobs/remote-mode/night-shift-in-mumbai =====
+// ===== NEW: Programmatic SEO â€” /jobs/remote-mode/night-shift-in-mumbai =====
 // IMPORTANT: this MUST be registered AFTER /jobs/in, /jobs/category, /jobs/company.
 app.get('/jobs/:workModeSlug/:shiftInLocationSlug', async (req, res) => {
   try {
@@ -1715,7 +1715,7 @@ app.get('/admin', requireAdmin, async (req, res) => {
   }
 });
 
-// ===== ANALYTICS ROUTES (Wave 2) — all render admin-analytics.ejs =====
+// ===== ANALYTICS ROUTES (Wave 2) â€” all render admin-analytics.ejs =====
 
 app.get('/admin/analytics', requireAdmin, async (req, res) => {
   try {
@@ -1865,6 +1865,58 @@ app.get('/admin/analytics/sources', requireAdmin, async (req, res) => {
   } catch (error) {
     console.error('Analytics sources error:', error);
     res.status(500).render('error', { message: 'Error loading source analytics', admin: req.session.admin });
+  }
+});
+// ===== ADMIN: Contact Messages Inbox =====
+app.get('/admin/messages', requireAdmin, async (req, res) => {
+  try {
+    const snap = await getDocs(
+      query(collection(db, 'contact_messages'), orderBy('timestamp', 'desc'), limit(200))
+    );
+    const messages = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    // Counts
+    const unreadCount = messages.filter(m => !m.read).length;
+    const totalCount = messages.length;
+
+    res.render('admin-messages', {
+      admin: req.session.admin,
+      messages,
+      unreadCount,
+      totalCount,
+      currentPath: '/admin/messages'
+    });
+  } catch (error) {
+    console.error('Admin messages error:', error);
+    res.render('admin-messages', {
+      admin: req.session.admin,
+      messages: [],
+      unreadCount: 0,
+      totalCount: 0,
+      currentPath: '/admin/messages',
+      error: error.message
+    });
+  }
+});
+
+app.post('/admin/messages/delete/:id', requireAdmin, async (req, res) => {
+  try {
+    await deleteDoc(doc(db, 'contact_messages', req.params.id));
+    req.flash('success', 'Message deleted');
+    res.redirect('/admin/messages');
+  } catch (error) {
+    console.error(error);
+    req.flash('error', 'Error deleting message');
+    res.redirect('/admin/messages');
+  }
+});
+
+app.post('/admin/messages/read/:id', requireAdmin, async (req, res) => {
+  try {
+    await updateDoc(doc(db, 'contact_messages', req.params.id), { read: true });
+    res.json({ success: true });
+  } catch (error) {
+    res.status(500).json({ success: false });
   }
 });
 
@@ -2022,7 +2074,7 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     delete data.hrNumber; delete data.hrWhatsapp; delete data.hrEmail;
     const docRef = await addDoc(collection(db, 'jobs'), data);
     cache.flushAll();
-    req.flash('success', '✅ Job added successfully!');
+    req.flash('success', 'âœ… Job added successfully!');
 
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${docRef.id}`;
     try { await indexingService.notifyJobPublished(jobUrl); } catch (e) { console.error('Indexing notify failed (non-fatal):', e.message); }
@@ -2052,7 +2104,7 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
     delete data.hrNumber; delete data.hrWhatsapp; delete data.hrEmail;
     await updateDoc(doc(db, 'jobs', id), data);
     cache.flushAll();
-    req.flash('success', '✅ Job updated!');
+    req.flash('success', 'âœ… Job updated!');
 
     const jobUrl = `${process.env.BASE_URL || 'https://www.verifiedbpo.com'}/job/${id}`;
     try { await indexingService.notifyJobPublished(jobUrl); } catch (e) { console.error('Indexing notify failed (non-fatal):', e.message); }
@@ -2073,7 +2125,7 @@ app.post('/admin/jobs/delete/:id', requireAdmin, async (req, res) => {
 
     await deleteDoc(doc(db, 'jobs', id));
     cache.flushAll();
-    req.flash('success', '✅ Job deleted!');
+    req.flash('success', 'âœ… Job deleted!');
     res.redirect('/admin/jobs');
   } catch (error) {
     console.error(error);
@@ -2220,7 +2272,7 @@ app.post('/admin/blog/add', requireAdmin, upload.single('featuredImage'), async 
     }
     await addDoc(collection(db, 'blogPosts'), data);
     cache.flushAll();
-    req.flash('success', '✅ Blog post added!');
+    req.flash('success', 'âœ… Blog post added!');
     res.redirect('/admin/blog');
   } catch (error) {
     console.error(error);
@@ -2240,7 +2292,7 @@ app.post('/admin/blog/edit/:id', requireAdmin, upload.single('featuredImage'), a
     }
     await updateDoc(doc(db, 'blogPosts', id), data);
     cache.flushAll();
-    req.flash('success', '✅ Blog updated!');
+    req.flash('success', 'âœ… Blog updated!');
     res.redirect('/admin/blog');
   } catch (error) {
     console.error(error);
@@ -2253,7 +2305,7 @@ app.post('/admin/blog/delete/:id', requireAdmin, async (req, res) => {
   try {
     await deleteDoc(doc(db, 'blogPosts', req.params.id));
     cache.flushAll();
-    req.flash('success', '✅ Blog deleted!');
+    req.flash('success', 'âœ… Blog deleted!');
     res.redirect('/admin/blog');
   } catch (error) {
     console.error(error);
@@ -2278,7 +2330,7 @@ app.post('/admin/walkins/add', requireAdmin, async (req, res) => {
     data.clicks = 0;
     await addDoc(collection(db, 'walkins'), data);
     cache.flushAll();
-    req.flash('success', '✅ Walk-in added!');
+    req.flash('success', 'âœ… Walk-in added!');
     res.redirect('/admin/walkins');
   } catch (error) {
     console.error(error);
@@ -2287,7 +2339,7 @@ app.post('/admin/walkins/add', requireAdmin, async (req, res) => {
   }
 });
 
-// FIXED: preserve existing slug on edit (was regenerating with Date.now() → broke URLs)
+// FIXED: preserve existing slug on edit (was regenerating with Date.now() â†’ broke URLs)
 app.post('/admin/walkins/edit/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
@@ -2308,7 +2360,7 @@ app.post('/admin/walkins/edit/:id', requireAdmin, async (req, res) => {
     data.updatedAt = new Date();
     await updateDoc(doc(db, 'walkins', id), data);
     cache.flushAll();
-    req.flash('success', '✅ Walk-in updated!');
+    req.flash('success', 'âœ… Walk-in updated!');
     res.redirect('/admin/walkins');
   } catch (error) {
     console.error(error);
@@ -2321,7 +2373,7 @@ app.post('/admin/walkins/delete/:id', requireAdmin, async (req, res) => {
   try {
     await deleteDoc(doc(db, 'walkins', req.params.id));
     cache.flushAll();
-    req.flash('success', '✅ Walk-in deleted!');
+    req.flash('success', 'âœ… Walk-in deleted!');
     res.redirect('/admin/walkins');
   } catch (error) {
     console.error(error);
@@ -2347,7 +2399,7 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
         console.error('Batch item failed:', e.message);
       }
     }
-    req.flash('success', `✅ Indexing requested for ${count} jobs.`);
+    req.flash('success', `âœ… Indexing requested for ${count} jobs.`);
     res.redirect('/admin');
   } catch (error) {
     console.error('Batch indexing error:', error);
@@ -2360,7 +2412,7 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
 app.get('/sitemap.xml', async (req, res) => {
   try {
         const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
-    // v2 key forces old cache to be ignored — ensures new city/category URLs appear
+    // v2 key forces old cache to be ignored â€” ensures new city/category URLs appear
     const SITEMAP_KEY = 'sitemap_xml_v2';
 
     const cached = cache.get(SITEMAP_KEY);
@@ -2549,11 +2601,34 @@ Host: ${baseUrl}
 app.post('/api/contact', async (req, res) => {
   try {
     const { name, email, message } = req.body;
-    if (!name || !email || !message) return res.status(400).json({ success: false, message: 'All fields are required.' });
-    console.log(`Contact from ${name} (${email}): ${message}`);
+    if (!name || !email || !message) {
+      return res.status(400).json({ success: false, message: 'All fields are required.' });
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return res.status(400).json({ success: false, message: 'Invalid email address.' });
+    }
+    if (message.length > 5000) {
+      return res.status(400).json({ success: false, message: 'Message too long (max 5000 characters).' });
+    }
+
+    // Save to Firestore
+    const docRef = await addDoc(collection(db, 'contact_messages'), {
+      name: String(name).trim().substring(0, 100),
+      email: String(email).trim().toLowerCase().substring(0, 200),
+      message: String(message).trim().substring(0, 5000),
+      status: 'new',
+      createdAt: new Date().toISOString(),
+      timestamp: Date.now(),
+      userAgent: (req.headers['user-agent'] || '').substring(0, 200),
+      ipHash: crypto.createHash('sha256').update(String(req.ip || '') + (process.env.ENCRYPTION_KEY || 'salt')).digest('hex').substring(0, 16),
+      read: false
+    });
+
+    console.log(`ðŸ“¬ Contact message saved: ${docRef.id} from ${email}`);
     res.json({ success: true, message: 'Message received. We\'ll get back to you soon.' });
   } catch (error) {
-    res.status(500).json({ success: false, message: 'Server error.' });
+    console.error('Contact form error:', error.message);
+    res.status(500).json({ success: false, message: 'Server error. Please email verifiedbpo@gmail.com directly.' });
   }
 });
 
@@ -2578,7 +2653,7 @@ app.get('/api/search-suggestions', async (req, res) => {
   }
 });
 
-// Upgraded walk-in click tracker — now also logs full event
+// Upgraded walk-in click tracker â€” now also logs full event
 app.post('/api/track-walkin-click', async (req, res) => {
   try {
     const { slug, action } = req.body;
@@ -2652,8 +2727,8 @@ app.use((err, req, res, next) => {
 // ===== START =====
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => {
-  console.log(`✅ Server running on http://localhost:${PORT}`);
-  console.log(`📊 Admin: http://localhost:${PORT}/admin-login`);
+  console.log(`âœ… Server running on http://localhost:${PORT}`);
+  console.log(`ðŸ“Š Admin: http://localhost:${PORT}/admin-login`);
 });
 
 module.exports = app;

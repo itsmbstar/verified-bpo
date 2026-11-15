@@ -14,7 +14,6 @@
 
 <main>
   <div class="container">
-    <!-- Breadcrumb -->
     <nav class="breadcrumb" aria-label="Breadcrumb">
       <a href="/"><i class="fas fa-home"></i> Home</a>
       <span class="breadcrumb-separator"><i class="fas fa-chevron-right"></i></span>
@@ -25,11 +24,9 @@
       <span class="breadcrumb-current"><%= job.jobRole %></span>
     </nav>
 
-    <!-- Job Detail Wrapper -->
     <article itemscope itemtype="https://schema.org/JobPosting">
     <div class="job-detail-wrapper">
       
-      <!-- Header -->
       <div class="job-detail-header">
         <div class="job-header-left">
           <h1 itemprop="title"><%= job.jobRole %></h1>
@@ -55,7 +52,6 @@
         </div>
       </div>
 
-      <!-- Quick Info Cards -->
       <div class="job-quick-info">
         <div class="info-card" itemprop="jobLocation" itemscope itemtype="https://schema.org/Place">
           <i class="fas fa-map-marker-alt info-icon"></i>
@@ -75,14 +71,10 @@
         <div class="info-card">
           <i class="fas fa-rupee-sign info-icon"></i>
           <span class="info-label">Salary Package</span>
-          <span class="info-value"><%= job.package ? '₹' + job.package : 'Competitive' %></span>
+          <span class="info-value"><%= job.package ? (String(job.package).trim().startsWith('₹') ? job.package : '₹' + job.package) : 'Competitive' %></span>
         </div>
       </div>
 
-      <!-- ============================================================ -->
-      <!-- 📋 HIGH-DENSITY FACT TABLE (AI-LLM / SGEO OPTIMIZED)         -->
-      <!-- RAG crawlers extract structured facts from this block first. -->
-      <!-- ============================================================ -->
       <section class="sgeo-facts" aria-label="Job details at a glance">
         <h2>📋 Job Details at a Glance</h2>
         <table class="sgeo-table">
@@ -90,7 +82,7 @@
             <tr><th scope="row">Role</th><td><%= job.jobRole || 'N/A' %></td></tr>
             <tr><th scope="row">Company</th><td><%= job.companyName || 'N/A' %></td></tr>
             <tr><th scope="row">Location</th><td><%= job.workLocation || job.city || 'N/A' %></td></tr>
-            <tr><th scope="row">Salary</th><td><%= job.package || 'Competitive' %></td></tr>
+            <tr><th scope="row">Salary</th><td><%= job.package ? (String(job.package).trim().startsWith('₹') ? job.package : '₹' + job.package) : 'Competitive' %></td></tr>
             <tr><th scope="row">Employment Type</th><td><%= job.jobType || 'Full-Time' %></td></tr>
             <tr><th scope="row">Shift</th><td><%= job.shiftType ? (job.shiftType.charAt(0).toUpperCase() + job.shiftType.slice(1) + ' Shift') : 'N/A' %></td></tr>
             <tr><th scope="row">Work Mode</th><td><%= job.workMode === 'wfh' ? 'Work From Home' : (job.workMode === 'hybrid' ? 'Hybrid' : 'On-site') %></td></tr>
@@ -101,7 +93,7 @@
             <% if (job.international) { %>
             <tr><th scope="row">International Process</th><td>Yes</td></tr>
             <% } %>
-                     <%
+            <%
               let _jobPosted = null;
               if (job.timestamp) {
                 try {
@@ -124,16 +116,12 @@
         </table>
       </section>
 
-      <!-- Main Content + Sidebar -->
       <div class="job-detail-grid">
         
-        <!-- Left Column -->
         <div class="job-detail-main">
           <section class="detail-section">
             <h2><i class="fas fa-align-left"></i> Job Description</h2>
-            <div class="detail-content" itemprop="description">
-              <%= job.description || 'No description provided.' %>
-            </div>
+            <div class="detail-content detail-formatted" itemprop="description"><%= job.description || 'No description provided.' %></div>
           </section>
 
           <section class="detail-section">
@@ -150,72 +138,76 @@
             </div>
           </section>
 
-          <!-- HR Contact Section -->
+          <!-- ===== HR CONTACT SECTION (REDESIGNED) ===== -->
           <section class="detail-section hr-section" id="hr-contact">
+            <div class="hr-trust-badge">
+              <i class="fas fa-shield-alt"></i>
+              <span>Verified Direct HR Contact</span>
+            </div>
             <h3><i class="fas fa-phone-alt"></i> Contact HR Directly</h3>
             <p class="hr-note">
-              <i class="fas fa-info-circle"></i> 
-              Your contact details will be shared with HR when you use the buttons below.
+              <i class="fas fa-check-circle" style="color:#10b981"></i>
+              All HR contacts verified by VerifiedBPO team. No middlemen. No hidden fees. 100% free.
             </p>
-            
-            <div class="hr-contact-grid">
+
+            <div class="hr-actions-grid">
               <% if (job.hrNumber) { %>
-              <div class="hr-contact-item">
-                <div class="hr-contact-icon"><i class="fas fa-phone"></i></div>
-                <div class="hr-contact-info">
-                  <p class="hr-contact-label">Phone</p>
-                  <button class="hr-contact-btn btn-phone" onclick="callHR('<%= job.hrNumber %>')">
-                    <i class="fas fa-phone-alt"></i> Call HR
-                  </button>
-                </div>
-              </div>
+              <button class="hr-action-btn hr-call" onclick="callHR('<%= job.hrNumber %>')">
+                <span class="hr-btn-icon"><i class="fas fa-phone-alt"></i></span>
+                <span class="hr-btn-text">
+                  <strong>Call HR</strong>
+                  <small>Instant connection</small>
+                </span>
+              </button>
               <% } %>
 
-              <% if (job.hrWhatsapp) { 
-                const whatsappMsg = `Hi, I found your number on VerifiedBPO and I'm interested in the ${job.jobRole} position at ${job.companyName}. Here is my resume.`;
-                const whatsappUrl = `https://wa.me/${job.hrWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(whatsappMsg)}`;
+              <% if (job.hrWhatsapp) {
+                const wpMsg = `Hi, I found this job on verifiedbpo.com and I'm interested in the ${job.jobRole} position at ${job.companyName}. Please share more details about the role and interview process. Thank you.`;
+                const wpUrl = `https://wa.me/${job.hrWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(wpMsg)}`;
               %>
-              <div class="hr-contact-item">
-                <div class="hr-contact-icon"><i class="fab fa-whatsapp"></i></div>
-                <div class="hr-contact-info">
-                  <p class="hr-contact-label">WhatsApp</p>
-                                    <a href="<%= whatsappUrl %>" target="_blank" rel="noopener" class="hr-contact-btn btn-whatsapp" onclick="trackClick('whatsapp')">
-                    <i class="fab fa-whatsapp"></i> Message on WhatsApp
-                  </a>
-                </div>
-              </div>
+              <a href="<%= wpUrl %>" target="_blank" rel="noopener" class="hr-action-btn hr-whatsapp" onclick="trackClick('whatsapp')">
+                <span class="hr-btn-icon"><i class="fab fa-whatsapp"></i></span>
+                <span class="hr-btn-text">
+                  <strong>WhatsApp HR</strong>
+                  <small>Message directly</small>
+                </span>
+              </a>
               <% } %>
 
-              <% if (job.hrEmail) { 
-                const emailSubject = `Application for ${job.jobRole} position at ${job.companyName}`;
-                const emailBody = `Hi, I found your contact on VerifiedBPO and I'm interested in the ${job.jobRole} position at ${job.companyName}. Please find my resume attached.`;
+                            <a href="https://chat.whatsapp.com/H5dLrMwLmLGI7NNSyrH7P0" target="_blank" rel="noopener" class="hr-action-btn hr-group" onclick="trackClick('whatsapp_group')">
+                <span class="hr-btn-icon"><i class="fas fa-users"></i></span>
+                <span class="hr-btn-text">
+                  <strong>Join WhatsApp Group</strong>
+                  <small>Daily BPO job alerts</small>
+                </span>
+              </a>
+
+              <% if (job.hrEmail) {
+                const emailSubject = `Application for ${job.jobRole} at ${job.companyName}`;
+                const emailBody = `Hi, I found this job on verifiedbpo.com and I'm interested in the ${job.jobRole} position at ${job.companyName}. Please share more details.`;
               %>
-              <div class="hr-contact-item">
-                <div class="hr-contact-icon"><i class="fas fa-envelope"></i></div>
-                <div class="hr-contact-info">
-                  <p class="hr-contact-label">Email</p>
-                  <button class="hr-contact-btn btn-email" onclick="emailHR('<%= job.hrEmail %>', '<%= encodeURIComponent(emailSubject) %>', '<%= encodeURIComponent(emailBody) %>')">
-                    <i class="fas fa-envelope"></i> Email HR
-                  </button>
-                </div>
-              </div>
+              <button class="hr-action-btn hr-email" onclick="emailHR('<%= job.hrEmail %>', '<%= encodeURIComponent(emailSubject) %>', '<%= encodeURIComponent(emailBody) %>')">
+                <span class="hr-btn-icon"><i class="fas fa-envelope"></i></span>
+                <span class="hr-btn-text">
+                  <strong>Email HR</strong>
+                  <small><%= job.hrEmail.length > 24 ? job.hrEmail.substring(0, 22) + '…' : job.hrEmail %></small>
+                </span>
+              </button>
               <% } %>
 
               <% if (!job.hrNumber && !job.hrWhatsapp && !job.hrEmail && job.applyLink) { %>
-              <div class="hr-contact-item" style="grid-column: 1 / -1; text-align: center;">
-                <div class="hr-contact-info">
-                  <p class="hr-contact-label">Apply Online</p>
-                                   <a href="<%= job.applyLink %>" target="_blank" rel="noopener" class="hr-contact-btn btn-apply" onclick="trackClick('apply')">
-                    <i class="fas fa-external-link-alt"></i> Apply Now
-                  </a>
-                </div>
-              </div>
+              <a href="<%= job.applyLink %>" target="_blank" rel="noopener" class="hr-action-btn hr-apply" onclick="trackClick('apply')">
+                <span class="hr-btn-icon"><i class="fas fa-external-link-alt"></i></span>
+                <span class="hr-btn-text">
+                  <strong>Apply Now</strong>
+                  <small>Official portal</small>
+                </span>
+              </a>
               <% } %>
             </div>
           </section>
         </div>
 
-        <!-- Right Column: Sidebar -->
         <aside class="job-detail-sidebar">
           <div class="sidebar-card trust-card">
             <h4><i class="fas fa-shield-alt"></i> Why VerifiedBPO?</h4>
@@ -259,7 +251,6 @@
         </aside>
       </div>
 
-      <!-- Browse More -->
       <div class="browse-more">
         <a href="/jobs" class="btn btn-primary btn-large">
           <i class="fas fa-search"></i> Browse More Jobs <i class="fas fa-arrow-right"></i>
@@ -273,10 +264,9 @@
 <%- include('partials/footer') %>
 
 <script>
-    (function() {
+  (function() {
     'use strict';
 
-    // ===== Analytics click tracking helper =====
     window.trackClick = function(action) {
       try {
         fetch('/api/track-event', {
@@ -333,7 +323,7 @@
       trackClick('email');
       window.location.href = 'mailto:' + email + '?subject=' + subject + '&body=' + body;
     };
-
+    
     function showNotification(message, type) {
       const notification = document.createElement('div');
       notification.className = 'notification notification-' + type;
@@ -388,7 +378,7 @@
   .info-label { font-size: 11px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; }
   .info-value { font-size: 16px; font-weight: 600; color: #0f172a; margin-top: 2px; }
 
-  /* ===== SGEO Fact Table (AI/LLM extractable) ===== */
+  /* ===== SGEO Fact Table ===== */
   .sgeo-facts { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px 24px; margin-bottom: 24px; }
   .sgeo-facts h2 { font-size: 16px; font-weight: 700; color: #0f172a; margin: 0 0 14px; }
   .sgeo-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -401,30 +391,219 @@
   .detail-section { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 24px; margin-bottom: 20px; }
   .detail-section h2, .detail-section h3 { font-size: 18px; font-weight: 700; color: #0f172a; margin: 0 0 16px; display: flex; align-items: center; gap: 8px; }
   .detail-section h2 i, .detail-section h3 i { color: #0066cc; font-size: 18px; }
+
+  /* ===== Formatted Job Description (preserves backend line breaks) ===== */
   .detail-content { font-size: 15px; line-height: 1.8; color: #334155; }
+  .detail-formatted {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+    letter-spacing: 0.01em;
+  }
+
   .requirements-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
   .requirement-item { background: #f8fafc; padding: 12px 16px; border-radius: 8px; }
   .req-label { display: block; font-size: 12px; font-weight: 600; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
   .req-label i { margin-right: 4px; }
   .req-value { font-size: 14px; font-weight: 500; color: #0f172a; }
-  .hr-section { background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%); border: 2px solid #f97316; border-radius: 12px; padding: 24px; }
-  .hr-note { font-size: 13px; color: #64748b; margin: 0 0 16px; display: flex; align-items: center; gap: 6px; }
-  .hr-contact-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
-  .hr-contact-item { display: flex; align-items: center; gap: 12px; background: white; padding: 12px 16px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); transition: all 0.3s ease; }
-  .hr-contact-item:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
-  .hr-contact-icon { font-size: 24px; min-width: 40px; text-align: center; color: #0066cc; }
-  .hr-contact-info { flex: 1; }
-  .hr-contact-label { font-size: 11px; text-transform: uppercase; color: #64748b; font-weight: 600; letter-spacing: 0.5px; margin: 0 0 4px; }
-  .hr-contact-btn { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px; border: none; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; transition: all 0.2s ease; text-decoration: none; width: 100%; justify-content: center; }
-  .hr-contact-btn:hover { opacity: 0.85; transform: scale(1.02); }
-  .btn-phone { background: #dbeafe; color: #1e40af; }
-  .btn-phone:hover { background: #bfdbfe; }
-  .btn-whatsapp { background: #25d366; color: white; }
-  .btn-whatsapp:hover { background: #1da851; }
-  .btn-email { background: #dcfce7; color: #166534; }
-  .btn-email:hover { background: #bbf7d0; }
-  .btn-apply { background: #0f172a; color: white; padding: 8px 24px; }
-  .btn-apply:hover { background: #1e293b; }
+
+  /* ===== HR CONTACT SECTION (REDESIGNED) ===== */
+  .hr-section {
+    background: linear-gradient(135deg, #eff6ff 0%, #f0fdf4 100%);
+    border: 2px solid #f97316;
+    border-radius: 12px;
+    padding: 24px;
+    position: relative;
+  }
+  .hr-trust-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #10b981;
+    color: white;
+    padding: 4px 12px;
+    border-radius: 20px;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    margin-bottom: 12px;
+  }
+  .hr-trust-badge i { font-size: 12px; }
+  .hr-note {
+    font-size: 13px;
+    color: #64748b;
+    margin: 0 0 20px;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    line-height: 1.5;
+  }
+  .hr-note i { flex-shrink: 0; margin-top: 2px; }
+
+  .hr-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+  .hr-action-btn {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    border: 2px solid transparent;
+    border-radius: 10px;
+    background: white;
+    color: #0f172a;
+    font-size: 14px;
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.25s ease;
+    text-decoration: none;
+    font-family: inherit;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+  .hr-action-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.1);
+  }
+  .hr-btn-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: white;
+    flex-shrink: 0;
+  }
+  .hr-btn-text {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .hr-btn-text strong {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.3;
+  }
+  .hr-btn-text small {
+    font-size: 11px;
+    color: #64748b;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hr-call { border-color: #dbeafe; }
+  .hr-call:hover { border-color: #0066cc; }
+  .hr-call .hr-btn-icon { background: linear-gradient(135deg, #0066cc, #0052a3); }
+  .hr-whatsapp { border-color: #d1fae5; }
+  .hr-whatsapp:hover { border-color: #25d366; }
+  .hr-whatsapp .hr-btn-icon { background: linear-gradient(135deg, #25d366, #128c7e); }
+  .hr-group { border-color: #e0e7ff; }
+  .hr-group:hover { border-color: #6366f1; }
+  .hr-group .hr-btn-icon { background: linear-gradient(135deg, #6366f1, #4f46e5); }
+  .hr-email { border-color: #dcfce7; }
+  .hr-email:hover { border-color: #10b981; }
+  .hr-email .hr-btn-icon { background: linear-gradient(135deg, #10b981, #059669); }
+  .hr-apply { border-color: #fef3c7; }
+  .hr-apply:hover { border-color: #f97316; }
+  .hr-apply .hr-btn-icon { background: linear-gradient(135deg, #f97316, #ea580c); }
+
+  .hr-community {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    padding: 18px;
+    margin-top: 4px;
+  }
+  .hr-community-header {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    margin-bottom: 14px;
+  }
+  .hr-community-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #25d366, #128c7e);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    flex-shrink: 0;
+  }
+  .hr-community-header h4 {
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 2px;
+  }
+  .hr-community-header p {
+    font-size: 12px;
+    color: #64748b;
+    margin: 0;
+    line-height: 1.5;
+  }
+  .hr-community-form {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .hr-community-input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 2px solid #e2e8f0;
+    border-radius: 8px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    min-width: 0;
+    font-family: inherit;
+  }
+  .hr-community-input:focus {
+    border-color: #25d366;
+    box-shadow: 0 0 0 3px rgba(37, 211, 102, 0.1);
+  }
+  .hr-community-btn {
+    background: linear-gradient(135deg, #25d366, #128c7e);
+    color: white;
+    border: none;
+    padding: 10px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: all 0.2s;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-family: inherit;
+  }
+  .hr-community-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(37, 211, 102, 0.3); }
+  .hr-community-btn:disabled { opacity: 0.7; cursor: not-allowed; transform: none; }
+  .hr-community-trust {
+    font-size: 11px;
+    color: #94a3b8;
+    margin: 8px 0 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .hr-community-trust i { color: #10b981; }
+
+  /* ===== Sidebar ===== */
   .job-detail-sidebar { display: flex; flex-direction: column; gap: 20px; }
   .sidebar-card { background: white; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px; }
   .sidebar-card h4 { font-size: 15px; font-weight: 700; color: #0f172a; margin: 0 0 14px; display: flex; align-items: center; gap: 8px; }
@@ -452,6 +631,7 @@
   .notification-success { background: #dcfce7; color: #166534; border: 1px solid #bbf7d0; }
   .notification-info { background: #dbeafe; color: #1e40af; border: 1px solid #bfdbfe; }
   .notification i { font-size: 18px; }
+
   @media (max-width: 992px) { .job-detail-grid { grid-template-columns: 1fr; } }
   @media (max-width: 768px) {
     .job-detail-header { flex-direction: column; align-items: stretch; }
@@ -459,7 +639,9 @@
     .job-actions-top { justify-content: flex-start; }
     .job-quick-info { grid-template-columns: 1fr 1fr; padding: 16px; }
     .requirements-grid { grid-template-columns: 1fr; }
-    .hr-contact-grid { grid-template-columns: 1fr; }
+    .hr-actions-grid { grid-template-columns: 1fr; }
+    .hr-community-form { flex-direction: column; }
+    .hr-community-btn { justify-content: center; }
     .browse-more .btn-large { width: 100%; }
     .breadcrumb { font-size: 13px; }
     .detail-section { padding: 16px; }
@@ -471,8 +653,6 @@
     .job-header-left h1 { font-size: 22px; }
     .job-quick-info { grid-template-columns: 1fr; gap: 12px; }
     .info-card { flex-direction: row; gap: 12px; align-items: center; }
-    .hr-contact-item { flex-direction: column; text-align: center; }
-    .hr-contact-btn { width: 100%; }
     .btn-large { padding: 12px 24px; font-size: 15px; }
   }
 </style>

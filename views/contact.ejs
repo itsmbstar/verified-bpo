@@ -1,136 +1,543 @@
-<%- include('partials/head', { 
-  title: 'Contact VerifiedBPO - Get in Touch',
-  description: 'Contact VerifiedBPO for support, questions, or partnerships. We\'re here to help.',
-  keywords: 'contact, support, BPO jobs, help',
+<%- include('partials/head', {
+  title: 'Contact VerifiedBPO — Support, HR Partnerships & Fraud Reports',
+  description: 'Get in touch with VerifiedBPO. For HR partnership, candidate support, feedback, or to report a fraudulent job listing. We respond within 24 hours.',
+  keywords: 'contact verifiedbpo, report fraud bpo, hr partnership india, bpo job support',
+  canonicalUrl: siteUrl + '/contact',
   currentPath: '/contact'
 }) %>
 
 <%- include('partials/navbar') %>
 
-<div class="container content-page">
-    <h1>Contact Us</h1>
-    <p>We'd love to hear from you! Whether you have a question, feedback, or partnership inquiry – reach out.</p>
+<main>
+  <div class="container">
 
-    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 30px;">
-        <!-- Email Section -->
-        <div style="background: #F9FAFB; padding: 24px; border-radius: 8px; border: 1px solid #E5E7EB;">
-            <h2 style="margin-top: 0;"><i class="fas fa-envelope"></i> Email</h2>
-            <p>For general inquiries and support:</p>
-            <p><a href="mailto:verifiedbpo@gmail.com" style="font-weight: 600; font-size: 18px;">verifiedbpo@gmail.com</a></p>
-            <p style="margin-top: 16px; font-size: 14px; color: #6B7280;">
-                We aim to respond within 24 hours on business days.
-            </p>
+    <!-- ===== HERO ===== -->
+    <section class="contact-hero">
+      <div class="contact-hero-badge">
+        <i class="fas fa-envelope-open-text"></i>
+        <span>We reply within 24 hours</span>
+      </div>
+      <h1>Get in touch with VerifiedBPO</h1>
+      <p class="contact-hero-sub">
+        Whether you're an HR looking to hire faster, a candidate with a question, or someone reporting a fraudulent listing — we read every message personally.
+      </p>
+    </section>
+
+    <!-- ===== QUICK CONTACT OPTIONS ===== -->
+    <section class="contact-quick">
+      <a href="mailto:verifiedbpo@gmail.com" class="contact-quick-card">
+        <div class="contact-quick-icon contact-icon-blue"><i class="fas fa-envelope"></i></div>
+        <div>
+          <strong>Email us directly</strong>
+          <p>verifiedbpo@gmail.com</p>
+        </div>
+        <i class="fas fa-arrow-right contact-quick-arrow"></i>
+      </a>
+      <a href="https://whatsapp.com/channel/0029Vb9P7pF5Ui2OJ07PFa2o" target="_blank" rel="noopener" class="contact-quick-card">
+        <div class="contact-quick-icon contact-icon-green"><i class="fab fa-whatsapp"></i></div>
+        <div>
+          <strong>Join our WhatsApp community</strong>
+          <p>Daily BPO job alerts &amp; support</p>
+        </div>
+        <i class="fas fa-arrow-right contact-quick-arrow"></i>
+      </a>
+      <div class="contact-quick-card contact-quick-static">
+        <div class="contact-quick-icon contact-icon-purple"><i class="fas fa-clock"></i></div>
+        <div>
+          <strong>Average response time</strong>
+          <p>Within 24 business hours</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== MAIN: FORM + WHY ===== -->
+    <section class="contact-main">
+
+      <!-- Form -->
+      <div class="contact-form-card">
+        <h2><i class="fas fa-paper-plane"></i> Send us a message</h2>
+        <p class="contact-form-sub">Fill in the form and we'll reply to your email. All fields required.</p>
+
+        <form id="contactForm" onsubmit="handleContact(event)">
+          <div class="contact-field">
+            <label for="name">Your name</label>
+            <input type="text" id="name" name="name" required placeholder="Enter your full name">
+          </div>
+          <div class="contact-field">
+            <label for="email">Your email</label>
+            <input type="email" id="email" name="email" required placeholder="you@example.com">
+          </div>
+          <div class="contact-field">
+            <label for="subject">What is this about?</label>
+            <select id="subject" name="subject" required>
+              <option value="">Select a topic</option>
+              <option value="HR Partnership">I'm an HR — I want to post jobs</option>
+              <option value="Candidate Support">I'm a candidate — I need help</option>
+              <option value="Feedback">I have feedback or a suggestion</option>
+              <option value="Report Fraud">Report a fraudulent job listing</option>
+              <option value="Partnership">Business or partnership enquiry</option>
+              <option value="Other">Something else</option>
+            </select>
+          </div>
+          <div class="contact-field">
+            <label for="message">Your message</label>
+            <textarea id="message" name="message" rows="6" required placeholder="Tell us what's on your mind..."></textarea>
+          </div>
+          <button type="submit" class="contact-submit" id="contactSubmit">
+            <span>Send Message</span>
+            <i class="fas fa-arrow-right"></i>
+          </button>
+          <div id="formFeedback" class="contact-feedback" hidden></div>
+        </form>
+      </div>
+
+      <!-- Why contact -->
+      <aside class="contact-why">
+        <h2>Why contact us?</h2>
+
+        <div class="contact-why-block">
+          <div class="contact-why-icon"><i class="fas fa-briefcase"></i></div>
+          <div>
+            <h3>For HRs &amp; Recruiters</h3>
+            <p>Post verified BPO jobs for free. Reach thousands of pre-screened candidates in Mumbai, Bangalore, Pune, and 9 more cities. You control the HR contact — candidates reach you directly. No middlemen, no placement fees.</p>
+          </div>
         </div>
 
-        <!-- Contact Form -->
-        <div style="background: #FFFFFF; padding: 24px; border-radius: 8px; border: 1px solid #E5E7EB;">
-            <h2 style="margin-top: 0;"><i class="fas fa-paper-plane"></i> Send a Message</h2>
-            <form id="contactForm" onsubmit="handleContact(event)">
-                <div class="form-group">
-                    <label for="name">Your Name</label>
-                    <input type="text" id="name" name="name" required placeholder="John Doe">
-                </div>
-                <div class="form-group">
-                    <label for="email">Your Email</label>
-                    <input type="email" id="email" name="email" required placeholder="john@example.com">
-                </div>
-                <div class="form-group">
-                    <label for="message">Message</label>
-                    <textarea id="message" name="message" rows="5" required placeholder="How can we help?"></textarea>
-                </div>
-                <button type="submit" class="btn btn-primary" style="width: 100%;">Send Message</button>
-            </form>
-            <div id="formFeedback" style="margin-top: 12px; display: none;"></div>
+        <div class="contact-why-block">
+          <div class="contact-why-icon"><i class="fas fa-comment-dots"></i></div>
+          <div>
+            <h3>For Job Seekers</h3>
+            <p>We're an open book. If a job listing is confusing, if an HR isn't responding, if the salary is different from what's posted — tell us. Every piece of feedback makes VerifiedBPO more trustworthy for the next candidate.</p>
+          </div>
         </div>
-    </div>
-</div>
+
+        <div class="contact-why-block">
+          <div class="contact-why-icon"><i class="fas fa-shield-alt"></i></div>
+          <div>
+            <h3>To Report Fraud</h3>
+            <p>If any listing asks you for money, uses a fake phone number, or doesn't match the role described — report it immediately. We remove fraudulent listings within 4 hours and block the source permanently.</p>
+          </div>
+        </div>
+
+        <div class="contact-trust-strip">
+          <div class="contact-trust-item">
+            <i class="fas fa-shield-alt"></i>
+            <span>100% Free for candidates</span>
+          </div>
+          <div class="contact-trust-item">
+            <i class="fas fa-user-check"></i>
+            <span>Every job verified</span>
+          </div>
+          <div class="contact-trust-item">
+            <i class="fas fa-lock"></i>
+            <span>No data sold to third parties</span>
+          </div>
+        </div>
+      </aside>
+
+    </section>
+
+    <!-- ===== FRAUD CALLOUT ===== -->
+    <section class="contact-fraud-callout">
+      <div class="contact-fraud-icon"><i class="fas fa-exclamation-triangle"></i></div>
+      <div class="contact-fraud-content">
+        <h3>Suspect a scam?</h3>
+        <p>Never pay money for a BPO job. VerifiedBPO never charges candidates and never asks for registration fees. If you come across a listing asking for money, email us at <a href="mailto:verifiedbpo@gmail.com?subject=URGENT:%20Fraud%20Report">verifiedbpo@gmail.com</a> with the job URL and we'll investigate within 4 hours.</p>
+      </div>
+    </section>
+
+  </div>
+</main>
 
 <%- include('partials/footer') %>
 
 <script>
-    async function handleContact(e) {
-        e.preventDefault();
-        const form = document.getElementById('contactForm');
-        const feedback = document.getElementById('formFeedback');
-        const btn = form.querySelector('button[type="submit"]');
-        const originalText = btn.textContent;
+  async function handleContact(e) {
+    e.preventDefault();
+    const form = document.getElementById('contactForm');
+    const feedback = document.getElementById('formFeedback');
+    const btn = document.getElementById('contactSubmit');
+    const originalHTML = btn.innerHTML;
 
-        btn.textContent = 'Sending...';
-        btn.disabled = true;
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Sending...';
+    feedback.hidden = true;
 
-        const formData = new FormData(form);
-        const data = Object.fromEntries(formData);
+    const formData = new FormData(form);
+    const data = Object.fromEntries(formData);
+    // Append subject to message so backend captures it without schema change
+    const messageWithSubject = '[Subject: ' + (data.subject || 'General') + ']\n\n' + data.message;
 
-        try {
-            const response = await fetch('/api/contact', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: data.name,
+          email: data.email,
+          message: messageWithSubject
+        })
+      });
+      const result = await response.json();
 
-            const result = await response.json();
-
-            if (result.success) {
-                feedback.style.display = 'block';
-                feedback.className = 'alert alert-success';
-                feedback.textContent = '✅ Your message has been sent successfully! We\'ll get back to you soon.';
-                form.reset();
-            } else {
-                feedback.style.display = 'block';
-                feedback.className = 'alert alert-error';
-                feedback.textContent = '❌ ' + (result.message || 'Something went wrong. Please try again.');
-            }
-        } catch (error) {
-            feedback.style.display = 'block';
-            feedback.className = 'alert alert-error';
-            feedback.textContent = '❌ Failed to send message. Please try again later.';
-        } finally {
-            btn.textContent = originalText;
-            btn.disabled = false;
-        }
+      feedback.hidden = false;
+      if (result.success) {
+        feedback.className = 'contact-feedback contact-feedback-success';
+        feedback.innerHTML = '<i class="fas fa-check-circle"></i> Thank you, ' + data.name.split(' ')[0] + '! Your message has been received. We\'ll reply to <strong>' + data.email + '</strong> within 24 hours.';
+        form.reset();
+      } else {
+        feedback.className = 'contact-feedback contact-feedback-error';
+        feedback.innerHTML = '<i class="fas fa-exclamation-circle"></i> ' + (result.message || 'Something went wrong. Please try again or email us at verifiedbpo@gmail.com.');
+      }
+    } catch (err) {
+      feedback.hidden = false;
+      feedback.className = 'contact-feedback contact-feedback-error';
+      feedback.innerHTML = '<i class="fas fa-exclamation-circle"></i> Network error. Please email us directly at <a href="mailto:verifiedbpo@gmail.com">verifiedbpo@gmail.com</a>.';
+    } finally {
+      btn.disabled = false;
+      btn.innerHTML = originalHTML;
     }
+  }
 </script>
 
 <style>
-    .form-group {
-        margin-bottom: 16px;
-    }
-    .form-group label {
-        display: block;
-        font-weight: 600;
-        margin-bottom: 4px;
-        font-size: 14px;
-    }
-    .form-group input, .form-group textarea {
-        width: 100%;
-        padding: 10px;
-        border: 1px solid #D1D5DB;
-        border-radius: 4px;
-        font-size: 14px;
-    }
-    .form-group input:focus, .form-group textarea:focus {
-        outline: none;
-        border-color: #0066CC;
-        box-shadow: 0 0 0 2px #E3F2FD;
-    }
-    .alert {
-        padding: 12px 16px;
-        border-radius: 4px;
-        font-size: 14px;
-    }
-    .alert-success {
-        background: #DCFCE7;
-        color: #166534;
-        border-left: 4px solid #16A34A;
-    }
-    .alert-error {
-        background: #FEE2E2;
-        color: #991B1B;
-        border-left: 4px solid #DC2626;
-    }
-    @media (max-width: 768px) {
-        .content-page > div {
-            grid-template-columns: 1fr !important;
-        }
-    }
+  /* ===== Hero ===== */
+  .contact-hero {
+    text-align: center;
+    padding: 40px 20px 24px;
+    max-width: 780px;
+    margin: 0 auto;
+  }
+  .contact-hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: #eff6ff;
+    color: #0066cc;
+    padding: 6px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 16px;
+  }
+  .contact-hero-badge i { font-size: 13px; }
+  .contact-hero h1 {
+    font-size: 38px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 12px;
+    letter-spacing: -0.5px;
+  }
+  .contact-hero-sub {
+    font-size: 17px;
+    color: #475569;
+    line-height: 1.6;
+    margin: 0;
+    max-width: 640px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  /* ===== Quick contact cards ===== */
+  .contact-quick {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 16px;
+    margin: 32px 0 40px;
+  }
+  .contact-quick-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    text-decoration: none;
+    color: #0f172a;
+    transition: all 0.25s ease;
+  }
+  .contact-quick-card:not(.contact-quick-static):hover {
+    transform: translateY(-2px);
+    border-color: #0066cc;
+    box-shadow: 0 8px 24px rgba(0, 102, 204, 0.1);
+  }
+  .contact-quick-static { cursor: default; }
+  .contact-quick-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-size: 18px;
+    flex-shrink: 0;
+  }
+  .contact-icon-blue { background: linear-gradient(135deg, #0066cc, #0052a3); }
+  .contact-icon-green { background: linear-gradient(135deg, #25d366, #128c7e); }
+  .contact-icon-purple { background: linear-gradient(135deg, #8b5cf6, #7c3aed); }
+  .contact-quick-card strong {
+    display: block;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    margin-bottom: 2px;
+  }
+  .contact-quick-card p {
+    font-size: 13px;
+    color: #64748b;
+    margin: 0;
+  }
+  .contact-quick-arrow {
+    margin-left: auto;
+    color: #94a3b8;
+    font-size: 12px;
+    transition: transform 0.2s;
+  }
+  .contact-quick-card:hover .contact-quick-arrow {
+    transform: translateX(4px);
+    color: #0066cc;
+  }
+
+  /* ===== Main: form + why ===== */
+  .contact-main {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 32px;
+    margin-bottom: 40px;
+    align-items: start;
+  }
+
+  .contact-form-card {
+    background: white;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 32px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+  }
+  .contact-form-card h2 {
+    font-size: 22px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .contact-form-card h2 i { color: #0066cc; font-size: 20px; }
+  .contact-form-sub {
+    font-size: 14px;
+    color: #64748b;
+    margin: 0 0 24px;
+    line-height: 1.5;
+  }
+
+  .contact-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: 18px;
+  }
+  .contact-field label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #475569;
+  }
+  .contact-field input,
+  .contact-field select,
+  .contact-field textarea {
+    padding: 11px 14px;
+    border: 1px solid #d1d5db;
+    border-radius: 8px;
+    font-size: 14px;
+    font-family: inherit;
+    color: #0f172a;
+    background: #fafafa;
+    outline: none;
+    transition: all 0.2s;
+  }
+  .contact-field input:focus,
+  .contact-field select:focus,
+  .contact-field textarea:focus {
+    border-color: #0066cc;
+    background: white;
+    box-shadow: 0 0 0 3px rgba(0, 102, 204, 0.1);
+  }
+  .contact-field textarea {
+    resize: vertical;
+    min-height: 120px;
+    line-height: 1.5;
+  }
+
+  .contact-submit {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 14px 24px;
+    border: none;
+    border-radius: 8px;
+    background: linear-gradient(135deg, #0066cc, #0052a3);
+    color: white;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    font-family: inherit;
+  }
+  .contact-submit:hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(0, 102, 204, 0.3);
+  }
+  .contact-submit:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+
+  .contact-feedback {
+    margin-top: 16px;
+    padding: 12px 16px;
+    border-radius: 8px;
+    font-size: 14px;
+    line-height: 1.5;
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .contact-feedback-success {
+    background: #dcfce7;
+    color: #166534;
+    border: 1px solid #bbf7d0;
+  }
+  .contact-feedback-error {
+    background: #fee2e2;
+    color: #991b1b;
+    border: 1px solid #fecaca;
+  }
+  .contact-feedback i { flex-shrink: 0; margin-top: 2px; }
+  .contact-feedback a { color: inherit; font-weight: 600; text-decoration: underline; }
+
+  /* ===== Why contact aside ===== */
+  .contact-why {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 28px;
+  }
+  .contact-why h2 {
+    font-size: 20px;
+    font-weight: 800;
+    color: #0f172a;
+    margin: 0 0 20px;
+  }
+  .contact-why-block {
+    display: flex;
+    gap: 14px;
+    margin-bottom: 22px;
+    align-items: flex-start;
+  }
+  .contact-why-block:last-of-type { margin-bottom: 0; }
+  .contact-why-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: white;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0066cc;
+    font-size: 15px;
+    flex-shrink: 0;
+  }
+  .contact-why-block h3 {
+    font-size: 14px;
+    font-weight: 700;
+    color: #0f172a;
+    margin: 0 0 4px;
+  }
+  .contact-why-block p {
+    font-size: 13px;
+    color: #475569;
+    line-height: 1.6;
+    margin: 0;
+  }
+  .contact-trust-strip {
+    margin-top: 24px;
+    padding-top: 20px;
+    border-top: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .contact-trust-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    color: #475569;
+    font-weight: 500;
+  }
+  .contact-trust-item i { color: #10b981; font-size: 13px; }
+
+  /* ===== Fraud callout ===== */
+  .contact-fraud-callout {
+    display: flex;
+    gap: 16px;
+    padding: 20px 24px;
+    background: #fef3c7;
+    border: 1px solid #fde68a;
+    border-left: 4px solid #f59e0b;
+    border-radius: 10px;
+    margin-bottom: 40px;
+  }
+  .contact-fraud-icon {
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #f59e0b;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+  }
+  .contact-fraud-content h3 {
+    font-size: 15px;
+    font-weight: 800;
+    color: #92400e;
+    margin: 0 0 4px;
+  }
+  .contact-fraud-content p {
+    font-size: 13px;
+    color: #78350f;
+    line-height: 1.6;
+    margin: 0;
+  }
+  .contact-fraud-content a {
+    color: #92400e;
+    font-weight: 700;
+    text-decoration: underline;
+  }
+
+  /* ===== Responsive ===== */
+  @media (max-width: 992px) {
+    .contact-main { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 768px) {
+    .contact-hero { padding: 24px 16px 16px; }
+    .contact-hero h1 { font-size: 28px; }
+    .contact-hero-sub { font-size: 15px; }
+    .contact-quick { grid-template-columns: 1fr; margin: 24px 0 28px; }
+    .contact-form-card { padding: 24px 20px; }
+    .contact-why { padding: 22px 20px; }
+    .contact-fraud-callout { flex-direction: column; padding: 16px 20px; }
+  }
+  @media (max-width: 480px) {
+    .contact-hero h1 { font-size: 24px; }
+    .contact-form-card h2 { font-size: 19px; }
+  }
 </style>

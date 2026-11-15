@@ -1,0 +1,138 @@
+<%- include('partials/head', {
+  title: 'Contact Messages | VerifiedBPO Admin',
+  description: 'Inbox for contact form messages',
+  noIndex: true,
+  currentPath: '/admin/messages'
+}) %>
+
+<%- include('partials/navbar') %>
+
+<main>
+  <section class="section">
+    <div class="container">
+
+      <% if (flash && flash.success) { %>
+        <div class="alert alert-success"><%- flash.success %></div>
+      <% } %>
+      <% if (flash && flash.error) { %>
+        <div class="alert alert-error"><%- flash.error %></div>
+      <% } %>
+      <% if (typeof error !== 'undefined' && error) { %>
+        <div class="alert alert-error">Error loading messages: <%= error %></div>
+      <% } %>
+
+      <div class="msg-header">
+        <div>
+          <h1>📬 Contact Messages <span class="count-badge"><%= totalCount %></span></h1>
+          <p class="msg-subtitle"><% if (unreadCount > 0) { %><strong style="color:#DC2626"><%= unreadCount %> unread</strong><% } else { %>All messages read<% } %></p>
+        </div>
+      </div>
+
+      <% if (messages.length > 0) { %>
+        <div class="msg-list">
+          <% messages.forEach(function(msg) { %>
+            <div class="msg-card <%= msg.read ? 'msg-read' : 'msg-unread' %>">
+              <div class="msg-card-header">
+                <div class="msg-sender">
+                  <div class="msg-avatar"><%= (msg.name || '?').charAt(0).toUpperCase() %></div>
+                  <div>
+                    <strong><%= msg.name || 'Unknown' %></strong>
+                    <a href="mailto:<%= msg.email %>" class="msg-email"><%= msg.email %></a>
+                  </div>
+                </div>
+                <div class="msg-meta">
+                  <% if (!msg.read) { %><span class="unread-dot">NEW</span><% } %>
+                  <span class="msg-time"><%= new Date(msg.createdAt || msg.timestamp).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) %></span>
+                </div>
+              </div>
+              <div class="msg-body"><%= msg.message %></div>
+              <div class="msg-actions">
+                <a href="mailto:<%= msg.email %>?subject=Re: Your message to VerifiedBPO" class="msg-btn msg-btn-reply"><i class="fas fa-reply"></i> Reply via Email</a>
+                <% if (!msg.read) { %>
+                  <button class="msg-btn msg-btn-mark" onclick="markRead('<%= msg.id %>', this)"><i class="fas fa-check"></i> Mark as Read</button>
+                <% } %>
+                <form method="POST" action="/admin/messages/delete/<%= msg.id %>" style="display:inline;" onsubmit="return confirm('Delete this message permanently?')">
+                  <button type="submit" class="msg-btn msg-btn-delete"><i class="fas fa-trash"></i> Delete</button>
+                </form>
+              </div>
+            </div>
+          <% }) %>
+        </div>
+      <% } else { %>
+        <div class="msg-empty">
+          <i class="fas fa-inbox fa-3x"></i>
+          <h3>No messages yet</h3>
+          <p>Messages from the contact form will appear here.</p>
+        </div>
+      <% } %>
+
+    </div>
+  </section>
+</main>
+
+<%- include('partials/footer') %>
+
+<script>
+  async function markRead(id, btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i>';
+    try {
+      await fetch('/admin/messages/read/' + id, { method: 'POST' });
+      const card = btn.closest('.msg-card');
+      card.classList.remove('msg-unread');
+      card.classList.add('msg-read');
+      btn.remove();
+      const dot = card.querySelector('.unread-dot');
+      if (dot) dot.remove();
+    } catch (e) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-check"></i> Mark as Read';
+    }
+  }
+</script>
+
+<style>
+  .alert { padding: 12px 16px; border-radius: 6px; margin-bottom: 16px; font-size: 14px; }
+  .alert-success { background: #DCFCE7; color: #166534; border-left: 4px solid #16A34A; }
+  .alert-error { background: #FEE2E2; color: #991B1B; border-left: 4px solid #DC2626; }
+
+  .msg-header { margin-bottom: 24px; }
+  .msg-header h1 { font-size: 24px; font-weight: 700; color: #0F172A; margin: 0 0 4px; display: flex; align-items: center; gap: 10px; }
+  .count-badge { background: #EFF6FF; color: #0066CC; font-size: 14px; font-weight: 700; padding: 2px 10px; border-radius: 12px; }
+  .msg-subtitle { font-size: 13px; color: #64748B; margin: 0; }
+
+  .msg-list { display: flex; flex-direction: column; gap: 12px; }
+  .msg-card {
+    background: white;
+    border: 1px solid #E2E8F0;
+    border-radius: 10px;
+    padding: 18px 20px;
+    transition: all 0.2s;
+  }
+  .msg-unread { border-left: 4px solid #DC2626; background: #FEF2F2; }
+  .msg-read { border-left: 4px solid #E2E8F0; }
+  .msg-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-bottom: 12px; flex-wrap: wrap; }
+  .msg-sender { display: flex; gap: 12px; align-items: center; flex: 1; min-width: 0; }
+  .msg-avatar { width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(135deg, #0066CC, #0052A3); color: white; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 700; flex-shrink: 0; }
+  .msg-sender strong { display: block; font-size: 15px; font-weight: 700; color: #0F172A; margin-bottom: 2px; }
+  .msg-email { font-size: 13px; color: #0066CC; text-decoration: none; }
+  .msg-email:hover { text-decoration: underline; }
+  .msg-meta { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+  .unread-dot { background: #DC2626; color: white; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 10px; letter-spacing: 0.5px; }
+  .msg-time { font-size: 12px; color: #94A3B8; white-space: nowrap; }
+  .msg-body { font-size: 14px; color: #334155; line-height: 1.7; padding: 12px 0; border-top: 1px solid #F1F5F9; border-bottom: 1px solid #F1F5F9; white-space: pre-wrap; word-wrap: break-word; margin-bottom: 12px; }
+  .msg-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+  .msg-btn { display: inline-flex; align-items: center; gap: 6px; padding: 7px 14px; border-radius: 6px; font-size: 13px; font-weight: 600; border: 1px solid; cursor: pointer; text-decoration: none; font-family: inherit; transition: all 0.15s; }
+  .msg-btn-reply { background: #EFF6FF; color: #1E40AF; border-color: #BFDBFE; }
+  .msg-btn-reply:hover { background: #DBEAFE; }
+  .msg-btn-mark { background: #DCFCE7; color: #166534; border-color: #BBF7D0; }
+  .msg-btn-mark:hover { background: #BBF7D0; }
+  .msg-btn-delete { background: #FEE2E2; color: #991B1B; border-color: #FECACA; }
+  .msg-btn-delete:hover { background: #FECACA; }
+  .msg-btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+  .msg-empty { text-align: center; padding: 80px 20px; background: white; border-radius: 10px; border: 2px dashed #E2E8F0; color: #64748B; }
+  .msg-empty i { color: #94A3B8; margin-bottom: 16px; }
+  .msg-empty h3 { font-size: 18px; color: #0F172A; margin: 0 0 8px; }
+  .msg-empty p { margin: 0; font-size: 14px; }
+</style>

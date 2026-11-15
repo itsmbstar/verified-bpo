@@ -1,5 +1,21 @@
-const { google } = require('googleapis');
-const { JWT } = require('google-auth-library');
+// ===== LAZY-LOAD googleapis to prevent server crash if package is corrupted =====
+let google = null;
+let JWT = null;
+let moduleLoadError = null;
+
+try {
+  const googleapis = require('googleapis');
+  google = googleapis.google;
+  const authLib = require('google-auth-library');
+  JWT = authLib.JWT;
+} catch (e) {
+  moduleLoadError = e;
+  console.error('⚠️  googleapis module failed to load.');
+  console.error('   Reason:', e.message);
+  console.error('   → Google Indexing API will be DISABLED.');
+  console.error('   → Site and admin panel will work normally.');
+  console.error('   → To fix later: run "npm cache clean --force" then delete node_modules/googleapis and reinstall.');
+}
 
 class IndexingService {
   constructor() {
@@ -9,6 +25,9 @@ class IndexingService {
 
   async initialize() {
     if (this.initialized) return;
+    if (moduleLoadError) {
+      throw new Error('googleapis module unavailable: ' + moduleLoadError.message);
+    }
     try {
       const key = process.env.GOOGLE_PRIVATE_KEY;
       if (!key) {

@@ -458,13 +458,16 @@
     margin-bottom: 30px;
   }
 
-  .job-card {
+   .job-card {
     background: white;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
     padding: 20px;
     transition: all 0.3s ease;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+    display: flex;
+    flex-direction: column;
+    height: 100%;
   }
 
   .job-card:hover {
@@ -488,7 +491,21 @@
     margin: 0 0 4px;
     line-height: 1.3;
   }
-
+  .job-title-group h3 {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.3;
+    min-height: 2.6em;
+    max-height: 2.6em;
+  }
+  .job-details .job-location,
+  .job-details .job-salary {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .company-name {
     font-size: 14px;
     color: #0066cc;
@@ -564,10 +581,11 @@
     font-size: 13px !important;
   }
 
-  .job-actions {
+    .job-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
+    margin-top: auto;
   }
 
   .btn {
