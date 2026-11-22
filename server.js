@@ -319,6 +319,11 @@ function generateJobSchema(job) {
   // datePosted
     const _datePostedObj = toSafeDate(job.timestamp) || toSafeDate(job.createdAt);
   const datePosted = _datePostedObj ? _datePostedObj.toISOString() : now.toISOString();
+
+  // dateModified — preferred source: lastVerifiedAt, then timestamp, then createdAt
+  const _dateModifiedObj = toSafeDate(job.lastVerifiedAt) || toSafeDate(job.timestamp) || toSafeDate(job.createdAt);
+  const dateModified = _dateModifiedObj ? _dateModifiedObj.toISOString() : now.toISOString();
+
   // validThrough (default 60 days)
    let validThrough = new Date(new Date(datePosted).getTime() + 60 * 24 * 60 * 60 * 1000);
   const _expiresObj = toSafeDate(job.expiresAt);
@@ -408,7 +413,8 @@ function generateJobSchema(job) {
     'description': String(job.description || `${job.jobRole || job.role} position at ${job.companyName}`)
       .replace(/<[^>]*>/g, '')
       .substring(0, 5000),
-    'datePosted': datePosted,
+      'datePosted': datePosted,
+    'dateModified': dateModified,
     'validThrough': validThrough.toISOString(),
     'employmentType': employmentType,
     'identifier': {
@@ -848,7 +854,7 @@ async function getJobs(filters = {}, page = 1, perPage = 20) {
     let allJobs = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
 
     // JS-side city filter (handles new 'city' field + legacy workLocation)
-    if (filters.city) {
+        if (filters.city) {
       const cityObj = CITIES.find(c => c.slug === filters.city || c.name === filters.city);
       if (cityObj) {
         allJobs = allJobs.filter(job => {
@@ -857,6 +863,14 @@ async function getJobs(filters = {}, page = 1, perPage = 20) {
           return loc.includes(cityObj.name.toLowerCase());
         });
       }
+    }
+
+    // Fresher filter (added for /jobs?experience=fresher and homepage priority feed)
+    if (filters.experience === 'fresher') {
+      allJobs = allJobs.filter(job => {
+        const exp = String(job.experience || '').toLowerCase();
+        return !exp || exp.includes('fresher') || /\b0\s*-/.test(exp);
+      });
     }
 
     const start = Math.max(0, (page - 1) * perPage);
@@ -901,10 +915,23 @@ async function getBlogPosts() {
   }
 }
 
+function isWalkinStillActive(w) {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const start = w.dateTimestamp ? new Date(w.dateTimestamp) : null;
+  const end = w.endDateTimestamp ? new Date(w.endDateTimestamp) : start;
+  if (!end || isNaN(end.getTime())) return true;
+  const endOnly = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  return today <= endOnly;
+}
+
 async function getWalkins() {
   const cacheKey = 'walkins_all';
   const cached = cache.get(cacheKey);
-  if (cached) return cached;
+  if (cached) {
+    // Re-check expiry on every request so stale "TODAY" walk-ins disappear immediately.
+    return cached.filter(isWalkinStillActive);
+  }
   try {
     const snapshot = await getDocs(
       query(collection(db, 'walkins'), orderBy('dateTimestamp', 'asc'))
@@ -919,8 +946,8 @@ async function getWalkins() {
         daysUntil: getDaysUntil(data.dateTimestamp, data.endDateTimestamp),
         formattedDate: formatDate(data.date)
       };
-    }).filter(w => w.status === 'upcoming' || w.status === 'today');
-    cache.set(cacheKey, walkins);
+    }).filter(w => (w.status === 'upcoming' || w.status === 'today') && isWalkinStillActive(w));
+    cache.set(cacheKey, walkins, 120); // 2 min TTL (was 300s)
     return walkins;
   } catch (error) {
     console.error('Error fetching walkins:', error);
@@ -990,20 +1017,41 @@ app.get('/', async (req, res) => {
     const allJobsSnapshot = await getDocs(collection(db, 'jobs'));
     const totalJobs = allJobsSnapshot.size;
 
+    // Priority feed: fetch 50, sort fresher + Mumbai/Navi Mumbai/Thane first, Pune lowered, show top 12.
     const jobsSnapshot = await getDocs(
-      query(collection(db, 'jobs'), orderBy('timestamp', 'desc'), limit(6))
+      query(collection(db, 'jobs'), orderBy('timestamp', 'desc'), limit(50))
     );
-    const jobs = jobsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+    let allJobsForHome = jobsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+
+    function homePriorityScore(job) {
+      let score = 0;
+      const exp = String(job.experience || '').toLowerCase();
+      const loc = String(job.workLocation || job.city || '').toLowerCase();
+      if (exp.includes('fresher') || /\b0\s*-/.test(exp) || !exp) score += 50;
+      if (loc.includes('mumbai') || loc.includes('thane') || loc.includes('navi')) score += 30;
+      if (loc.includes('pune')) score -= 20;
+      return score;
+    }
+
+    allJobsForHome.sort((a, b) => {
+      const sa = homePriorityScore(a);
+      const sb = homePriorityScore(b);
+      if (sb !== sa) return sb - sa;
+      const ta = new Date(a.timestamp || 0).getTime();
+      const tb = new Date(b.timestamp || 0).getTime();
+      return tb - ta;
+    });
+
+    const jobs = allJobsForHome.slice(0, 12);
 
     const walkins = await getWalkins();
     const posts = await getBlogPosts();
     const companies = await getCompanies();
 
-    const meta = generateMeta(
-      'Best BPO Jobs in India',
-      'Find the best BPO jobs in India with direct HR contact. Voice, non-voice, WFH, night shift. Verified, 100% free.'
+       const meta = generateMeta(
+      'BPO Jobs in Mumbai, Navi Mumbai & Thane',
+      'Find verified BPO jobs in Mumbai, Navi Mumbai & Thane with direct HR contact. Fresher-friendly. Every listing manually reviewed. 100% free.'
     );
-
     res.render('index', {
       jobs,
       totalJobs,
@@ -1035,7 +1083,7 @@ app.get('/', async (req, res) => {
 
 app.get('/jobs', async (req, res) => {
   try {
-    const { city, type, mode, shift, company, search, page = 1, limit: limitParam } = req.query;
+    const { city, type, mode, shift, company, search, experience, page = 1, limit: limitParam } = req.query;
     const perPage = Math.min(Math.max(parseInt(limitParam) || 20, 1), 100);
 
     let filters = {};
@@ -1044,6 +1092,7 @@ app.get('/jobs', async (req, res) => {
     if (mode) filters.workMode = mode;
     if (shift) filters.shiftType = shift;
     if (company) filters.company = company;
+    if (experience) filters.experience = experience;
 
     let jobs = [];
     let total = 0;
@@ -2057,6 +2106,7 @@ app.post('/admin/jobs/add', requireAdmin, async (req, res) => {
     const data = req.body;
     data.createdAt = Date.now();
     data.timestamp = new Date();
+    data.lastVerifiedAt = new Date().toISOString();
     data.clicks = 0;
     data.views = 0;
     // 60-day expiry
@@ -2091,6 +2141,7 @@ app.post('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
   try {
     const id = req.params.id;
     const data = req.body;
+    data.lastVerifiedAt = new Date().toISOString();
     // 60-day expiry renewal
     if (!data.expiresAt) {
       data.expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
@@ -2706,6 +2757,43 @@ app.post('/api/track-share', async (req, res) => {
 
 app.post('/api/track-filter', async (req, res) => {
   res.json({ success: true });
+});
+
+// ===== WHATSAPP HR REDIRECT (job cards — 1-click, no phone number in HTML) =====
+app.get('/api/whatsapp-hr/:jobId', async (req, res) => {
+  try {
+    const snap = await getDoc(doc(db, 'jobs', req.params.jobId));
+    if (!snap.exists()) return res.status(404).send('Job not found');
+
+    const job = snap.data();
+    if (!job.hrWhatsappEncrypted) {
+      return res.status(404).send('No WhatsApp contact available');
+    }
+
+    let phone = '';
+    try {
+      phone = decryptData(job.hrWhatsappEncrypted);
+    } catch (e) {
+      console.error('WhatsApp decrypt error:', e);
+      return res.status(500).send('Contact unavailable');
+    }
+
+    phone = String(phone || '').replace(/\D/g, '');
+    if (phone.length === 10) phone = '91' + phone;
+    if (!phone) return res.status(404).send('No WhatsApp contact available');
+
+    const role = job.jobRole || 'this role';
+    const company = job.companyName || 'the company';
+    const msg = `Hi, I found this job on verifiedbpo.com and I'm interested in the ${role} position at ${company}. Please share more details.`;
+
+    // Log click event (fire-and-forget — never blocks the redirect)
+    trackEvent(req, { type: 'job_click', jobId: req.params.jobId, action: 'whatsapp' }).catch(() => {});
+
+    return res.redirect(302, `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`);
+  } catch (e) {
+    console.error('WhatsApp redirect error:', e);
+    return res.status(500).send('Error');
+  }
 });
 
 // ===== 404 & ERROR HANDLERS =====

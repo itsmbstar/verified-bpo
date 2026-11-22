@@ -1,13 +1,35 @@
 <%- include('partials/head', { 
-  title: meta.title || 'Best BPO Jobs in India | Direct HR Contact',
-  description: meta.description || 'Browse the best BPO jobs in India with direct HR contact. Filter by voice type, work mode, shift, and company. 100% verified.',
-  keywords: meta.keywords || 'BPO jobs, call center jobs, direct HR, verified jobs, India',
+  title: meta.title || 'BPO Jobs in Mumbai, Navi Mumbai & Thane | Verified HR Contacts - VerifiedBPO',
+  description: meta.description || 'Browse verified BPO jobs in Mumbai, Navi Mumbai & Thane with direct HR contact. Filter by voice type, work mode, shift, fresher-friendly, and company. Every listing manually reviewed. 100% free.',
+  keywords: meta.keywords || 'BPO jobs Mumbai, BPO jobs Navi Mumbai, BPO jobs Thane, call center jobs, chat process jobs Mumbai, fresher BPO jobs, voice process jobs, international BPO jobs, walk-in interviews Mumbai',
   canonicalUrl: siteUrl + (typeof currentPath !== 'undefined' && currentPath ? currentPath : '/jobs'),
-  ogTitle: 'Best BPO Jobs in India - VerifiedBPO',
-  ogDescription: 'Find verified BPO jobs with direct HR contact. Filter by type, mode, shift, and company.',
+  ogTitle: 'BPO Jobs in Mumbai, Navi Mumbai & Thane - VerifiedBPO',
+  ogDescription: 'Verified BPO jobs with direct HR contact. Filter by type, mode, shift, city, and experience. Every listing manually reviewed.',
   noIndex: typeof noIndex !== 'undefined' ? noIndex : false,
   currentPath: typeof currentPath !== 'undefined' && currentPath ? currentPath : '/jobs'
 }) %>
+
+<%
+  // ===== Helpers =====
+  function getVerifiedShort(job) {
+    try {
+      const vt = job.lastVerifiedAt || job.timestamp;
+      if (!vt) return '';
+      let d = null;
+      if (typeof vt.toDate === 'function') d = vt.toDate();
+      else if (typeof vt.seconds === 'number') d = new Date(vt.seconds * 1000);
+      else if (vt) d = new Date(vt);
+      if (!d || isNaN(d.getTime())) return '';
+      return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    } catch (e) { return ''; }
+  }
+  function isPartnerCompany(companyName) {
+    if (!companyName) return false;
+    const l = String(companyName).toLowerCase();
+    return ['placement', 'consultancy', 'consulting', 'staffing'].some(k => l.includes(k));
+  }
+  const cf = (typeof currentFilters !== 'undefined' && currentFilters) ? currentFilters : {};
+%>
 
 <%- include('partials/navbar') %>
 
@@ -16,9 +38,9 @@
     <!-- ===== PAGE HEADER ===== -->
     <div class="page-header">
       <div>
-                <h1>Best BPO Jobs in India</h1>
+        <h1>BPO Jobs in Mumbai, Navi Mumbai &amp; Thane</h1>
         <p class="page-subtitle">
-          <span class="job-count"><%= jobs ? jobs.length : 0 %></span> verified opportunities with direct HR contact — updated daily
+          <span class="job-count"><%= jobs ? jobs.length : 0 %></span> verified opportunities with direct HR contact — manually reviewed &amp; updated daily
         </p>
       </div>
       <div class="header-actions">
@@ -28,6 +50,16 @@
       </div>
     </div>
 
+    <!-- ===== QUICK FILTER CHIPS ===== -->
+    <div class="quick-chips">
+      <a href="/jobs" class="chip <%= !cf.city && !cf.experience && !cf.type && !cf.mode && !cf.shift && !cf.company ? 'chip-active' : '' %>">All Jobs</a>
+      <a href="/jobs?experience=fresher" class="chip <%= cf.experience === 'fresher' ? 'chip-active' : '' %>">Fresher</a>
+      <a href="/jobs?city=mumbai" class="chip <%= cf.city === 'mumbai' ? 'chip-active' : '' %>">Mumbai</a>
+      <a href="/jobs?city=thane" class="chip <%= cf.city === 'thane' ? 'chip-active' : '' %>">Thane</a>
+      <a href="/jobs?city=navi-mumbai" class="chip <%= cf.city === 'navi-mumbai' ? 'chip-active' : '' %>">Navi Mumbai</a>
+      <a href="/walk-in-jobs" class="chip chip-walkin"><i class="fas fa-door-open"></i> Walk-in</a>
+    </div>
+
     <!-- ===== FILTERS ===== -->
     <section class="filters-section">
       <div class="filters-grid">
@@ -35,9 +67,17 @@
           <label for="voiceType"><i class="fas fa-tag"></i> Job Type</label>
           <select id="voiceType" onchange="applyFilter()">
             <option value="">All Types</option>
-            <option value="voice" <%= currentFilters.type === 'voice' ? 'selected' : '' %>>Voice Process</option>
-            <option value="non-voice" <%= currentFilters.type === 'non-voice' ? 'selected' : '' %>>Non-Voice</option>
-            <option value="semi-voice" <%= currentFilters.type === 'semi-voice' ? 'selected' : '' %>>Semi-Voice</option>
+            <option value="voice" <%= cf.type === 'voice' ? 'selected' : '' %>>Voice Process</option>
+            <option value="non-voice" <%= cf.type === 'non-voice' ? 'selected' : '' %>>Non-Voice</option>
+            <option value="semi-voice" <%= cf.type === 'semi-voice' ? 'selected' : '' %>>Semi-Voice</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label for="experience"><i class="fas fa-user-graduate"></i> Experience</label>
+          <select id="experience" onchange="applyFilter()">
+            <option value="">All Levels</option>
+            <option value="fresher" <%= cf.experience === 'fresher' ? 'selected' : '' %>>Fresher Friendly</option>
           </select>
         </div>
 
@@ -45,9 +85,9 @@
           <label for="workMode"><i class="fas fa-home"></i> Work Mode</label>
           <select id="workMode" onchange="applyFilter()">
             <option value="">All Modes</option>
-            <option value="wfh" <%= currentFilters.mode === 'wfh' ? 'selected' : '' %>>Work from Home</option>
-            <option value="onsite" <%= currentFilters.mode === 'onsite' ? 'selected' : '' %>>On-Site</option>
-            <option value="hybrid" <%= currentFilters.mode === 'hybrid' ? 'selected' : '' %>>Hybrid</option>
+            <option value="wfh" <%= cf.mode === 'wfh' ? 'selected' : '' %>>Work from Home</option>
+            <option value="onsite" <%= cf.mode === 'onsite' ? 'selected' : '' %>>On-Site</option>
+            <option value="hybrid" <%= cf.mode === 'hybrid' ? 'selected' : '' %>>Hybrid</option>
           </select>
         </div>
 
@@ -55,9 +95,9 @@
           <label for="shiftType"><i class="fas fa-moon"></i> Shift</label>
           <select id="shiftType" onchange="applyFilter()">
             <option value="">All Shifts</option>
-            <option value="day" <%= currentFilters.shift === 'day' ? 'selected' : '' %>>Day</option>
-            <option value="night" <%= currentFilters.shift === 'night' ? 'selected' : '' %>>Night</option>
-            <option value="rotational" <%= currentFilters.shift === 'rotational' ? 'selected' : '' %>>Rotational</option>
+            <option value="day" <%= cf.shift === 'day' ? 'selected' : '' %>>Day</option>
+            <option value="night" <%= cf.shift === 'night' ? 'selected' : '' %>>Night</option>
+            <option value="rotational" <%= cf.shift === 'rotational' ? 'selected' : '' %>>Rotational</option>
           </select>
         </div>
 
@@ -66,7 +106,7 @@
           <select id="city" onchange="applyFilter()">
             <option value="">All Cities</option>
             <% cities.forEach(c => { %>
-              <option value="<%= c.slug %>" <%= currentFilters.city === c.slug ? 'selected' : '' %>><%= c.name %></option>
+              <option value="<%= c.slug %>" <%= cf.city === c.slug ? 'selected' : '' %>><%= c.name %></option>
             <% }) %>
           </select>
         </div>
@@ -76,27 +116,27 @@
           <select id="company" onchange="applyFilter()">
             <option value="">All Companies</option>
             <% companies.forEach(c => { %>
-              <option value="<%= c %>" <%= currentFilters.company === c ? 'selected' : '' %>><%= c %></option>
+              <option value="<%= c %>" <%= cf.company === c ? 'selected' : '' %>><%= c %></option>
             <% }) %>
           </select>
         </div>
 
         <div class="filter-group">
           <label for="minSalary"><i class="fas fa-rupee-sign"></i> Min Salary (LPA)</label>
-          <input type="number" id="minSalary" placeholder="Min" onchange="applyFilter()" value="<%= currentFilters.minSalary || '' %>" step="0.5" min="0">
+          <input type="number" id="minSalary" placeholder="Min" onchange="applyFilter()" value="<%= cf.minSalary || '' %>" step="0.5" min="0">
         </div>
 
         <div class="filter-group">
           <label for="maxSalary"><i class="fas fa-rupee-sign"></i> Max Salary (LPA)</label>
-          <input type="number" id="maxSalary" placeholder="Max" onchange="applyFilter()" value="<%= currentFilters.maxSalary || '' %>" step="0.5" min="0">
+          <input type="number" id="maxSalary" placeholder="Max" onchange="applyFilter()" value="<%= cf.maxSalary || '' %>" step="0.5" min="0">
         </div>
 
         <div class="filter-group">
           <label for="limit"><i class="fas fa-list"></i> Results per page</label>
           <select id="limit" onchange="applyFilter()">
-            <option value="10" <%= currentFilters.limit === '10' ? 'selected' : '' %>>10</option>
-            <option value="20" <%= currentFilters.limit === '20' ? 'selected' : '' %>>20</option>
-            <option value="50" <%= currentFilters.limit === '50' ? 'selected' : '' %>>50</option>
+            <option value="10" <%= cf.limit === '10' ? 'selected' : '' %>>10</option>
+            <option value="20" <%= cf.limit === '20' || !cf.limit ? 'selected' : '' %>>20</option>
+            <option value="50" <%= cf.limit === '50' ? 'selected' : '' %>>50</option>
           </select>
         </div>
       </div>
@@ -113,23 +153,46 @@
             <% } %>
           </span>
           <span class="results-sort">
-            <i class="fas fa-sort"></i> Latest first
+            <i class="fas fa-sort"></i> Fresher &amp; Mumbai region first
           </span>
         </div>
 
         <div class="jobs-grid">
-          <% jobs.forEach(function(job) { %>
+          <% jobs.forEach(function(job) { 
+            const verifiedDateStr = getVerifiedShort(job);
+            const partnerBadge = isPartnerCompany(job.companyName);
+          %>
             <div class="job-card">
               <div class="job-card-header">
                 <div class="job-title-group">
                   <h3><%= job.jobRole %></h3>
-                  <p class="company-name"><%= job.companyName %></p>
+                  <p class="company-name">
+                    <%= job.companyName %>
+                    <% if (partnerBadge) { %>
+                      <span class="consultancy-badge" title="Recruiting partner, not direct employer">Partner</span>
+                    <% } %>
+                  </p>
                 </div>
-                <% if (job.verified) { %>
-                  <span class="verified-badge">
-                    <i class="fas fa-check-circle"></i> Verified
-                  </span>
-                <% } %>
+                <div class="job-header-badges">
+                  <% if (job.hrWhatsappEncrypted) { %>
+                    <a href="/api/whatsapp-hr/<%= job.id %>"
+                       target="_blank"
+                       rel="noopener"
+                       class="job-whatsapp-btn"
+                       aria-label="WhatsApp HR">
+                      <i class="fab fa-whatsapp"></i>
+                    </a>
+                  <% } %>
+                  <% if (verifiedDateStr) { %>
+                    <span class="verified-badge" title="Last verified <%= verifiedDateStr %>">
+                      <i class="fas fa-check-circle"></i> <%= verifiedDateStr %>
+                    </span>
+                  <% } else if (job.verified) { %>
+                    <span class="verified-badge">
+                      <i class="fas fa-check-circle"></i> Verified
+                    </span>
+                  <% } %>
+                </div>
               </div>
 
               <div class="job-badges">
@@ -168,17 +231,7 @@
                 </a>
               </div>
             </div>
-
-            
           <% }) %>
-          <% 
-  // Helper to highlight matches (simple version)
-  function highlightText(text, searchTerm) {
-    if (!text || !searchTerm) return text;
-    const regex = new RegExp(`(${searchTerm.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi');
-    return text.replace(regex, '<mark>$1</mark>');
-  }
-%>
         </div>
 
         <!-- ===== PAGINATION ===== -->
@@ -225,10 +278,9 @@
   (function() {
     'use strict';
 
-    // Build query string helper
     function buildQueryString(filters) {
       const params = new URLSearchParams();
-      Object.keys(filters).forEach(key => {
+      Object.keys(filters || {}).forEach(key => {
         if (filters[key] && filters[key] !== '') {
           params.append(key, filters[key]);
         }
@@ -236,11 +288,11 @@
       return params.toString() ? '&' + params.toString() : '';
     }
 
-    // Apply filters
     window.applyFilter = function() {
       const params = new URLSearchParams();
 
       const voiceType = document.getElementById('voiceType').value;
+      const experience = document.getElementById('experience').value;
       const workMode = document.getElementById('workMode').value;
       const shiftType = document.getElementById('shiftType').value;
       const city = document.getElementById('city').value;
@@ -250,6 +302,7 @@
       const limit = document.getElementById('limit').value;
 
       if (voiceType) params.append('type', voiceType);
+      if (experience) params.append('experience', experience);
       if (workMode) params.append('mode', workMode);
       if (shiftType) params.append('shift', shiftType);
       if (city) params.append('city', city);
@@ -262,9 +315,9 @@
       window.location.href = '/jobs' + (query ? '?' + query : '');
     };
 
-    // Reset filters
     window.resetFilters = function() {
       document.getElementById('voiceType').value = '';
+      document.getElementById('experience').value = '';
       document.getElementById('workMode').value = '';
       document.getElementById('shiftType').value = '';
       document.getElementById('city').value = '';
@@ -275,20 +328,18 @@
       window.location.href = '/jobs';
     };
 
-    // Enter key for filter inputs
     document.querySelectorAll('.filter-group input[type="number"]').forEach(input => {
       input.addEventListener('keypress', function(e) {
         if (e.key === 'Enter') window.applyFilter();
       });
     });
 
-    // Share current filters (optional)
     window.shareFilters = function() {
       const url = window.location.href;
       if (navigator.share) {
         navigator.share({
           title: 'BPO Jobs - VerifiedBPO',
-          text: 'Check out these BPO jobs!',
+          text: 'Check out these verified BPO jobs!',
           url: url
         }).catch(() => {});
       } else {
@@ -315,13 +366,13 @@
     align-items: flex-start;
     padding: 30px 0 10px;
     border-bottom: 1px solid #e2e8f0;
-    margin-bottom: 24px;
+    margin-bottom: 16px;
     flex-wrap: wrap;
     gap: 16px;
   }
 
   .page-header h1 {
-    font-size: 32px;
+    font-size: 30px;
     font-weight: 800;
     color: #0f172a;
     margin: 0;
@@ -344,6 +395,57 @@
     gap: 10px;
     align-items: center;
     padding-top: 4px;
+  }
+
+  /* ========================================
+     QUICK FILTER CHIPS
+     ======================================== */
+
+  .quick-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 12px 0 24px;
+  }
+
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #334155;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    border: 1px solid #e2e8f0;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+  }
+
+  .chip:hover {
+    background: #0066cc;
+    color: #fff;
+    border-color: #0066cc;
+  }
+
+  .chip-active {
+    background: #0066cc;
+    color: #fff;
+    border-color: #0066cc;
+  }
+
+  .chip-walkin {
+    background: #fff7ed;
+    color: #c2410c;
+    border-color: #fed7aa;
+  }
+
+  .chip-walkin:hover {
+    background: #c2410c;
+    color: #fff;
+    border-color: #c2410c;
   }
 
   /* ========================================
@@ -458,7 +560,7 @@
     margin-bottom: 30px;
   }
 
-   .job-card {
+  .job-card {
     background: white;
     border: 1px solid #e2e8f0;
     border-radius: 12px;
@@ -484,33 +586,58 @@
     margin-bottom: 12px;
   }
 
+  .job-title-group {
+    flex: 1;
+    min-width: 0;
+  }
+
   .job-title-group h3 {
     font-size: 17px;
     font-weight: 700;
     color: #0f172a;
     margin: 0 0 4px;
     line-height: 1.3;
-  }
-  .job-title-group h3 {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    line-height: 1.3;
     min-height: 2.6em;
     max-height: 2.6em;
   }
-  .job-details .job-location,
-  .job-details .job-salary {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
+
   .company-name {
     font-size: 14px;
     color: #0066cc;
     font-weight: 500;
     margin: 0;
+  }
+
+  .job-header-badges {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .job-whatsapp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #25d366;
+    color: #fff;
+    font-size: 18px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .job-whatsapp-btn:hover {
+    background: #1ebe57;
+    transform: scale(1.1);
   }
 
   .verified-badge {
@@ -529,6 +656,21 @@
 
   .verified-badge i {
     font-size: 12px;
+  }
+
+  .consultancy-badge {
+    display: inline-block;
+    background: #fef3c7;
+    color: #92400e;
+    border: 1px solid #fde68a;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 10px;
+    font-weight: 700;
+    margin-left: 4px;
+    vertical-align: middle;
+    text-transform: uppercase;
+    letter-spacing: 0.3px;
   }
 
   .job-badges {
@@ -566,6 +708,14 @@
     color: #475569;
     margin: 0;
     padding: 4px 0;
+    min-width: 0;
+  }
+
+  .job-details .job-location,
+  .job-details .job-salary {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
   .job-details i {
@@ -581,7 +731,7 @@
     font-size: 13px !important;
   }
 
-    .job-actions {
+  .job-actions {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 10px;
@@ -697,11 +847,23 @@
     }
 
     .page-header h1 {
-      font-size: 26px;
+      font-size: 24px;
     }
 
     .header-actions {
       justify-content: flex-start;
+    }
+
+    .quick-chips {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .quick-chips::-webkit-scrollbar {
+      display: none;
     }
 
     .filters-section {
@@ -753,8 +915,9 @@
       align-items: stretch;
     }
 
-    .verified-badge {
-      align-self: flex-start;
+    .job-header-badges {
+      flex-direction: row;
+      justify-content: flex-start;
     }
   }
 </style>
