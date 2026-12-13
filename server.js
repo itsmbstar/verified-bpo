@@ -1437,6 +1437,17 @@ app.get('/about', (req, res) => {
   res.render('about', { meta, currentPath: '/about', admin: req.session.admin || null });
 });
 
+// ===== FOR HR PAGE =====
+app.get('/for-hr', (req, res) => {
+  res.render('for-hr', {
+    title: 'Hire Verified BPO Candidates | VerifiedBPO for HR',
+    description: 'Post a BPO job on VerifiedBPO. Real candidates, direct HR contact. ₹99 for 7 days, ₹199 for 21 days. Zero contacts? Free extension.',
+    keywords: 'post BPO job, hire BPO candidates, BPO job posting Mumbai, HR job posting, verified BPO candidates',
+    canonicalUrl: (process.env.SITE_URL || 'https://www.verifiedbpo.com') + '/for-hr',
+    currentPath: '/for-hr'
+  });
+});
+
 app.get('/contact', (req, res) => {
   const meta = generateMeta('Contact VerifiedBPO', 'Get in touch with VerifiedBPO.');
   res.render('contact', { meta, currentPath: '/contact', admin: req.session.admin || null });

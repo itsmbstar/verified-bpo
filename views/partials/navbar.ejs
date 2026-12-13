@@ -3,6 +3,9 @@
         <a href="/" class="logo" aria-label="VerifiedBPO Home">
             <img src="/navbarlogo.png" alt="VerifiedBPO - India's Trusted BPO Job Portal" class="navbar-logo" width="180" height="40">
         </a>
+        <a href="/for-hr" class="hr-mobile-btn<%= currentPath === '/for-hr' ? ' active' : '' %>" aria-label="Post a job - For HR">
+            <i class="fas fa-briefcase"></i> <span>For HR</span>
+        </a>
 
         <button class="navbar-toggle" id="navbarToggle" aria-label="Toggle navigation" aria-expanded="false">
             <span class="toggle-icon"></span>
@@ -14,8 +17,8 @@
             <li role="none"><a href="/" role="menuitem" class="<%= currentPath === '/' ? 'active' : '' %>"><i class="fas fa-home"></i> Home</a></li>
             <li role="none"><a href="/jobs" role="menuitem" class="<%= currentPath === '/jobs' || currentPath.startsWith('/jobs/') ? 'active' : '' %>"><i class="fas fa-briefcase"></i> Jobs</a></li>
             <li role="none"><a href="/walk-in-jobs" role="menuitem" class="<%= currentPath === '/walk-in-jobs' || currentPath.startsWith('/walk-in/') ? 'active' : '' %>"><i class="fas fa-door-open"></i> Walk-ins</a></li>
-            <li role="none"><a href="/blog" role="menuitem" class="<%= currentPath === '/blog' || currentPath.startsWith('/blog/') ? 'active' : '' %>"><i class="fas fa-newspaper"></i> Blog</a></li>
-            <li role="none"><a href="/about" role="menuitem" class="<%= currentPath === '/about' ? 'active' : '' %>"><i class="fas fa-info-circle"></i> About</a></li>
+<li role="none"><a href="/blog" role="menuitem" class="<%= currentPath === '/blog' || currentPath.startsWith('/blog/') ? 'active' : '' %>"><i class="fas fa-newspaper"></i> Blog</a></li>
+<li role="none"><a href="/for-hr" role="menuitem" class="<%= currentPath === '/for-hr' ? 'active' : '' %> hr-nav-link"><i class="fas fa-briefcase"></i> For HR</a></li>            <li role="none"><a href="/about" role="menuitem" class="<%= currentPath === '/about' ? 'active' : '' %>"><i class="fas fa-info-circle"></i> About</a></li>
             <li role="none"><a href="/contact" role="menuitem" class="<%= currentPath === '/contact' ? 'active' : '' %>"><i class="fas fa-envelope"></i> Contact</a></li>
             
             <% if (admin) { %>
@@ -103,6 +106,68 @@
         .admin-dropdown-menu .dropdown-divider { margin: 4px 0; }
         .nav-divider { width: 100%; height: 1px; margin: 6px 0; background: rgba(15,23,42,0.08); }
     }
+    /* For HR — subtle accent link */
+.nav-menu a.hr-nav-link {
+    color: #0066CC;
+    font-weight: 600;
+}
+.nav-menu a.hr-nav-link:hover {
+    background: #EFF6FF;
+    color: #0052A3;
+}
+.nav-menu a.hr-nav-link.active {
+    background: #DBEAFE;
+    color: #0052A3;
+}
+
+/* ==========================================
+   FOR HR — MOBILE NAVBAR BUTTON
+   ========================================== */
+.hr-mobile-btn {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .hr-mobile-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        margin-left: auto;
+        padding: 8px 14px;
+        background: #0066CC;
+        color: #FFFFFF;
+        border-radius: 20px;
+        font-size: 13px;
+        font-weight: 600;
+        text-decoration: none;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+    .hr-mobile-btn:hover {
+        background: #0052A3;
+        color: #FFFFFF;
+    }
+    .hr-mobile-btn.active {
+        background: #0052A3;
+        box-shadow: 0 0 0 2px rgba(0, 102, 204, 0.25);
+    }
+    .hr-mobile-btn i {
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 480px) {
+    .hr-mobile-btn {
+        padding: 7px 11px;
+        font-size: 12px;
+        gap: 5px;
+    }
+    .hr-mobile-btn i {
+        font-size: 11px;
+    }
+}
+
 </style>
 
 <script>
