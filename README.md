@@ -30,7 +30,7 @@ npm start
 ## 🔐 Admin Access
 
 **URL:** http://localhost:3000/admin-login  
-**Email:** admin@verifiedbpo.in  
+**Email:** admin@verifiedbpo.com  
 **Password:** admin123  
 
 ⚠️ **Change password immediately in .env file**
