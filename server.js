@@ -1,5 +1,6 @@
-﻿const express = require('express');
+const express = require('express');
 const path = require('path');
+const fs = require('fs');
 const dotenv = require('dotenv');
 const session = require('express-session');
 const crypto = require('crypto');
@@ -11,11 +12,24 @@ const Fuse = require('fuse.js');
 const slugify = require('slugify');
 const connectFlash = require('connect-flash');
 const multer = require('multer');
+const { sanitizeHtml } = require('./src/utils/htmlSanitizer');
+const { prepareBlogContent } = require('./src/utils/markdownToHtml');
 
 // Indexing service (Google Indexing API)
 const indexingService = require('./src/services/indexingService');
 
 dotenv.config();
+
+// Production must never boot with sample or fallback credentials.
+if (process.env.NODE_ENV === 'production') {
+  const required = ['SESSION_SECRET', 'ENCRYPTION_KEY', 'ADMIN_PASSWORD', 'SITE_URL', 'FIREBASE_API_KEY', 'FIREBASE_PROJECT_ID', 'FIREBASE_AUTH_DOMAIN', 'FIREBASE_STORAGE_BUCKET', 'FIREBASE_MESSAGING_SENDER_ID', 'FIREBASE_APP_ID'];
+  const missing = required.filter((name) => !process.env[name]);
+  if (missing.length) throw new Error(`Missing required production environment variables: ${missing.join(', ')}`);
+  if (process.env.SESSION_SECRET.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters.');
+  if (process.env.ENCRYPTION_KEY.length < 32 || process.env.ENCRYPTION_KEY === 'default-encryption-key-change-this') throw new Error('ENCRYPTION_KEY must be a strong, explicitly configured production secret.');
+  if (process.env.ADMIN_PASSWORD.length < 16 || process.env.ADMIN_PASSWORD === 'admin123') throw new Error('ADMIN_PASSWORD must be at least 16 characters and not the sample password.');
+  if (!/^https:\/\//i.test(process.env.SITE_URL)) throw new Error('SITE_URL must be an HTTPS origin in production.');
+}
 
 // ===== FIREBASE =====
 const { initializeApp } = require('firebase/app');
@@ -47,9 +61,11 @@ const cache = new NodeCache({
 });
 
 // ===== MULTER SETUP (for blog featured images) =====
+const uploadDirectory = path.join(__dirname, 'public', 'uploads');
+fs.mkdirSync(uploadDirectory, { recursive: true });
 const storage = multer.diskStorage({
   destination: function (req, file, cb) {
-    cb(null, 'public/uploads/');
+    cb(null, uploadDirectory);
   },
   filename: function (req, file, cb) {
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
@@ -105,10 +121,10 @@ app.set('views', path.join(__dirname, 'views'));
 
 // Session
 app.use(session({
-  secret: process.env.SESSION_SECRET || 'verifiedbpo-production-key',
+  secret: process.env.SESSION_SECRET || 'verifiedbpo-development-only-session-secret',
   resave: false,
   saveUninitialized: false,
-  cookie: { secure: false, maxAge: 24 * 60 * 60 * 1000, httpOnly: true }
+  cookie: { secure: process.env.NODE_ENV === 'production', sameSite: 'lax', maxAge: 24 * 60 * 60 * 1000, httpOnly: true }
 }));
 
 app.use(connectFlash());
@@ -279,7 +295,7 @@ function toSafeDate(value) {
 
 function toSafeISODate(value) {
   const d = toSafeDate(value);
-  return d ? d.toISOString().split('T')[0] : new Date().toISOString().split('T')[0];
+  return d ? d.toISOString().split('T')[0] : null;
 }
 
 // ===== CITY + PIN DERIVATION =====
@@ -314,23 +330,15 @@ function generateMeta(title, description, keywords = '') {
 // Fixes: employmentType enum, LPA parsing, streetAddress, postalCode, baseSalary,
 // identifier, directApply, jobLocationType for WFH/hybrid.
 function generateJobSchema(job) {
-  const now = new Date();
-
-  // datePosted
-    const _datePostedObj = toSafeDate(job.timestamp) || toSafeDate(job.createdAt);
-  const datePosted = _datePostedObj ? _datePostedObj.toISOString() : now.toISOString();
-
-  // dateModified — preferred source: lastVerifiedAt, then timestamp, then createdAt
-  const _dateModifiedObj = toSafeDate(job.lastVerifiedAt) || toSafeDate(job.timestamp) || toSafeDate(job.createdAt);
-  const dateModified = _dateModifiedObj ? _dateModifiedObj.toISOString() : now.toISOString();
-
-  // validThrough (default 60 days)
-   let validThrough = new Date(new Date(datePosted).getTime() + 60 * 24 * 60 * 60 * 1000);
-  const _expiresObj = toSafeDate(job.expiresAt);
-  if (_expiresObj) validThrough = _expiresObj;
-  if (validThrough < now) {
-    validThrough = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000);
-  }
+  // Use recorded dates only; do not manufacture posting or expiry dates.
+  const datePostedObj = toSafeDate(job.timestamp) || toSafeDate(job.createdAt);
+  const datePosted = datePostedObj ? datePostedObj.toISOString() : null;
+  const dateModifiedObj = toSafeDate(job.updatedAt) || toSafeDate(job.lastVerifiedAt) || datePostedObj;
+  const dateModified = dateModifiedObj ? dateModifiedObj.toISOString() : null;
+  const validThrough = toSafeDate(job.expiresAt || job.validThrough || job.expiryDate);
+  const status = String(job.status || job.jobStatus || '').toLowerCase();
+  if (['expired', 'closed', 'inactive', 'archived', 'deleted'].includes(status) ||
+      (validThrough && validThrough.getTime() < Date.now())) return null;
 
   // Location parsing
   const locationStr = String(job.workLocation || job.city || 'India').trim();
@@ -413,9 +421,9 @@ function generateJobSchema(job) {
     'description': String(job.description || `${job.jobRole || job.role} position at ${job.companyName}`)
       .replace(/<[^>]*>/g, '')
       .substring(0, 5000),
-      'datePosted': datePosted,
-    'dateModified': dateModified,
-    'validThrough': validThrough.toISOString(),
+      ...(datePosted ? { 'datePosted': datePosted } : {}),
+    ...(dateModified ? { 'dateModified': dateModified } : {}),
+    ...(validThrough ? { 'validThrough': validThrough.toISOString() } : {}),
     'employmentType': employmentType,
     'identifier': {
       '@type': 'PropertyValue',
@@ -469,27 +477,80 @@ function generateJobSchema(job) {
   return schema;
 }
 
+function parseBlogFaqs(value) {
+  if (Array.isArray(value)) {
+    return value.filter(item => item && typeof item.question === 'string' && typeof item.answer === 'string')
+      .map(item => ({ question: item.question.trim().slice(0, 300), answer: item.answer.trim().slice(0, 2000) }))
+      .filter(item => item.question && item.answer).slice(0, 15);
+  }
+  return String(value || '').split(/\r?\n/).map(line => {
+    const splitAt = line.indexOf('|');
+    if (splitAt < 1) return null;
+    return {
+      question: line.slice(0, splitAt).trim().slice(0, 300),
+      answer: line.slice(splitAt + 1).trim().slice(0, 2000)
+    };
+  }).filter(item => item && item.question && item.answer).slice(0, 15);
+}
+
 function generateBlogSchema(post) {
-    const _createdObj = toSafeDate(post.createdAt);
-  const _updatedObj = toSafeDate(post.updatedAt);
-  const datePublished = _createdObj ? _createdObj.toISOString() : new Date().toISOString();
-  const dateModified = _updatedObj ? _updatedObj.toISOString() : new Date().toISOString();
-  return {
+  const siteUrl = (process.env.SITE_URL || 'https://www.verifiedbpo.com').replace(/\/$/, '');
+  const created = toSafeDate(post.createdAt);
+  const updated = toSafeDate(post.updatedAt);
+  const articleUrl = `${siteUrl}/blog/${post.slug}`;
+  const wordCount = String(post.content || '').replace(/<[^>]*>/g, ' ').trim().split(/\s+/).filter(Boolean).length;
+  const schema = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
-    'headline': post.title || '',
-    'description': post.excerpt || (post.title ? post.title.substring(0, 160) : ''),
-    'author': { '@type': 'Person', 'name': post.author || 'VerifiedBPO Team' },
-    'datePublished': datePublished,
-    'dateModified': dateModified,
-    'mainEntityOfPage': {
-      '@type': 'WebPage',
-      '@id': (process.env.SITE_URL || 'https://www.verifiedbpo.com') + '/blog/' + post.slug
-    }
+    'headline': String(post.title || '').slice(0, 110),
+    'description': String(post.excerpt || post.seoDescription || post.title || '').slice(0, 300),
+    'author': {
+      '@type': (!post.author || post.author === 'VerifiedBPO Team') ? 'Organization' : 'Person',
+      'name': post.author || 'VerifiedBPO Team',
+      'worksFor': { '@type': 'Organization', 'name': 'VerifiedBPO', 'url': siteUrl }
+    },
+    'publisher': {
+      '@type': 'Organization',
+      'name': 'VerifiedBPO',
+      'url': siteUrl,
+      'logo': { '@type': 'ImageObject', 'url': `${siteUrl}/VERIFIEDBPO.png` }
+    },
+    'mainEntityOfPage': { '@type': 'WebPage', '@id': articleUrl },
+    'url': articleUrl,
+    'inLanguage': 'en-IN',
+    'articleSection': String(post.category || 'BPO Careers').slice(0, 100),
+    'wordCount': wordCount
+  };
+  if (created) schema.datePublished = created.toISOString();
+  if (updated || created) schema.dateModified = (updated || created).toISOString();
+  if (post.featuredImage) {
+    const imageUrl = /^https:\/\//i.test(post.featuredImage)
+      ? post.featuredImage
+      : `${siteUrl}${post.featuredImage.startsWith('/') ? post.featuredImage : '/' + post.featuredImage.replace(/^\.\//, '')}`;
+    schema.image = [imageUrl];
+  }
+  return schema;
+}
+
+function generateFaqSchema(faqs) {
+  if (!Array.isArray(faqs) || !faqs.length) return null;
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    'mainEntity': faqs.map(item => ({
+      '@type': 'Question',
+      'name': item.question,
+      'acceptedAnswer': { '@type': 'Answer', 'text': item.answer }
+    }))
   };
 }
 
 // NEW: BreadcrumbList schema helper
+function escapeXml(value) {
+  return String(value || '').replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;');
+}
+
 function generateBreadcrumbSchema(items, siteUrl) {
   const base = siteUrl || process.env.SITE_URL || 'https://www.verifiedbpo.com';
   return {
@@ -502,6 +563,68 @@ function generateBreadcrumbSchema(items, siteUrl) {
       'item': String(item.url).startsWith('http') ? item.url : base + item.url
     }))
   };
+}
+
+function normaliseIdList(value, maxItems = 12) {
+  const values = Array.isArray(value) ? value : (value ? [value] : []);
+  return [...new Set(values.map(item => String(item).trim()).filter(item => /^[A-Za-z0-9_-]{1,128}$/.test(item)))].slice(0, maxItems);
+}
+
+function isJobLinkable(job) {
+  if (!job || !job.id) return false;
+  const status = String(job.status || job.jobStatus || '').toLowerCase();
+  if (['expired', 'closed', 'inactive', 'archived', 'deleted'].includes(status)) return false;
+  const expiryValue = job.expiresAt || job.validThrough || job.expiryDate;
+  if (expiryValue) {
+    const expiry = toSafeDate(expiryValue);
+    if (expiry && expiry.getTime() < Date.now()) return false;
+  }
+  return true;
+}
+
+function getBlogJobSortTime(job) {
+  const date = toSafeDate(job.timestamp || job.createdAt || job.postedAt);
+  return date ? date.getTime() : 0;
+}
+
+function getBlogJobLabel(job) {
+  const role = job.jobRole || job.title || job.role || 'BPO vacancy';
+  const company = job.companyName || '';
+  const location = job.workLocation || job.city || '';
+  return [role, company, location].filter(Boolean).join(' — ').slice(0, 180);
+}
+
+async function getBlogEditorOptions(excludePostId = null) {
+  const [jobs, posts] = await Promise.all([getAllJobs(), getBlogPosts()]);
+  const jobOptions = jobs.filter(isJobLinkable)
+    .sort((a, b) => getBlogJobSortTime(b) - getBlogJobSortTime(a))
+    .slice(0, 100)
+    .map(job => ({ id: job.id, label: getBlogJobLabel(job) }));
+  const postOptions = posts.filter(post => isBlogPublished(post) && post.slug && post.id !== excludePostId)
+    .sort((a, b) => String(a.title || '').localeCompare(String(b.title || '')))
+    .slice(0, 100)
+    .map(post => ({ id: post.id, title: String(post.title || '').slice(0, 160), slug: post.slug }));
+  return { jobOptions, postOptions };
+}
+
+function normaliseEditorialFields(data) {
+  data.relatedJobIds = normaliseIdList(data.relatedJobIds, 12);
+  data.relatedPostIds = normaliseIdList(data.relatedPostIds, 8);
+  data.contentType = String(data.contentType || '').trim().slice(0, 40);
+  data.targetLocation = String(data.targetLocation || '').trim().slice(0, 100);
+  data.targetRole = String(data.targetRole || '').trim().slice(0, 100);
+  data.targetEligibility = String(data.targetEligibility || '').trim().slice(0, 160);
+  data.processType = String(data.processType || '').trim().slice(0, 50);
+  data.salaryContext = String(data.salaryContext || '').trim().slice(0, 100);
+  data.shiftContext = String(data.shiftContext || '').trim().slice(0, 80);
+  data.experienceContext = String(data.experienceContext || '').trim().slice(0, 80);
+  data.authorBio = String(data.authorBio || '').trim().slice(0, 500);
+  data.reviewer = String(data.reviewer || '').trim().slice(0, 120);
+  data.sourceName = String(data.sourceName || '').trim().slice(0, 120);
+  data.sourceUrl = String(data.sourceUrl || '').trim().slice(0, 500);
+  if (data.sourceUrl && !/^https:\/\//i.test(data.sourceUrl)) data.sourceUrl = '';
+  data.verificationDate = String(data.verificationDate || '').trim().slice(0, 40);
+  return data;
 }
 
 function requireAdmin(req, res, next) {
@@ -550,6 +673,17 @@ function classifySource(req) {
   return 'referral';
 }
 
+function sanitizeAnalyticsMetadata(metadata) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return {};
+  const safe = {};
+  // Keep analytics descriptive but never accept contact details, message text, or arbitrary payloads.
+  for (const key of ['blogPostId', 'placement', 'platform']) {
+    const value = metadata[key];
+    if (typeof value === 'string' && value.length <= 120 && /^[a-zA-Z0-9_./:-]+$/.test(value)) safe[key] = value;
+  }
+  return safe;
+}
+
 async function trackEvent(req, { type, jobId, walkinId, postId, action, metadata }) {
   try {
     if (!type) return;
@@ -566,7 +700,7 @@ async function trackEvent(req, { type, jobId, walkinId, postId, action, metadata
       jobId: jobId || null,
       walkinId: walkinId || null,
       postId: postId || null,
-      metadata: metadata || {},
+      metadata: sanitizeAnalyticsMetadata(metadata),
       sessionId,
       device,
       source,
@@ -796,20 +930,38 @@ async function getBlogMetricsFromEvents(startDateKey, endDateKey) {
       collection(db, 'events'),
       where('date', '>=', startDateKey),
       where('date', '<=', endDateKey),
-      limit(2000)
+      limit(5000)
     );
     const snap = await getDocs(q);
     const agg = {};
+    const ensure = (id) => {
+      if (!id) return null;
+      if (!agg[id]) agg[id] = { views: 0, share: 0, jobClicks: 0, jobViews: 0, call: 0, whatsapp: 0, email: 0, apply: 0, totalHrClicks: 0 };
+      return agg[id];
+    };
     snap.forEach(d => {
       const ev = d.data();
-      const pid = ev.postId;
-      if (!pid) return;
-      if (!agg[pid]) agg[pid] = { views: 0, share: 0 };
-      if (ev.type === 'blog_view') agg[pid].views++;
-      if (ev.type === 'blog_click' && ev.action === 'share') agg[pid].share++;
+      const directPostId = ev.postId;
+      const attributedPostId = ev.metadata && ev.metadata.blogPostId;
+      const direct = ensure(directPostId);
+      const attributed = attributedPostId && attributedPostId !== directPostId ? ensure(attributedPostId) : direct;
+
+      if (direct && ev.type === 'blog_view') direct.views++;
+      if (direct && ev.type === 'blog_click') {
+        if (ev.action === 'share') direct.share++;
+        if (ev.action === 'job_card') direct.jobClicks++;
+      }
+      if (attributed && (ev.type === 'job_view' || ev.type === 'job_click')) {
+        if (ev.type === 'job_view') attributed.jobViews++;
+        if (ev.type === 'job_click' && ['call', 'whatsapp', 'email', 'apply'].includes(ev.action)) {
+          attributed[ev.action]++;
+          attributed.totalHrClicks++;
+        }
+      }
     });
     return agg;
   } catch (e) {
+    console.error('getBlogMetricsFromEvents error:', e.message);
     return {};
   }
 }
@@ -897,6 +1049,15 @@ async function getAllJobs() {
     console.error('Error fetching all jobs:', error);
     return [];
   }
+}
+
+// Legacy posts without a status remain public for backward compatibility.
+function isBlogPublished(post) {
+  return !['draft', 'review', 'archived'].includes(post.status) && post.published !== false;
+}
+
+function normaliseBlogStatus(value, fallback = 'draft') {
+  return ['draft', 'review', 'published', 'archived'].includes(value) ? value : fallback;
 }
 
 async function getBlogPosts() {
@@ -1045,7 +1206,7 @@ app.get('/', async (req, res) => {
     const jobs = allJobsForHome.slice(0, 12);
 
     const walkins = await getWalkins();
-    const posts = await getBlogPosts();
+    const posts = (await getBlogPosts()).filter(isBlogPublished);
     const companies = await getCompanies();
 
        const meta = generateMeta(
@@ -1168,31 +1329,24 @@ app.get('/job/:id', async (req, res) => {
     job.hrWhatsapp = job.hrWhatsappEncrypted ? decryptData(job.hrWhatsappEncrypted) : null;
     job.hrEmail = job.hrEmailEncrypted ? decryptData(job.hrEmailEncrypted) : null;
 
-    // Auto-renew on view (extend to 60 days if <15 days left)
-    const updates = { views: increment(1) };
-    if (job.expiresAt) {
-      const expiresMs = new Date(job.expiresAt).getTime();
-      if (!isNaN(expiresMs)) {
-        const daysLeft = (expiresMs - Date.now()) / (1000 * 60 * 60 * 24);
-        if (daysLeft < 15) {
-          updates.expiresAt = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString();
-          job.expiresAt = updates.expiresAt;
-        }
-      }
-    }
-        updateDoc(doc(db, 'jobs', req.params.id), updates).catch(e => {
-  console.error('View increment failed:', e.message);
-});
+    // Page views never renew vacancies; expiry changes require HR re-verification.
+    updateDoc(doc(db, 'jobs', req.params.id), { views: increment(1) }).catch(e => {
+      console.error('View increment failed:', e.message);
+    });
 
     // Log view event (fire-and-forget)
-    trackEvent(req, { type: 'job_view', jobId: job.id }).catch(() => {});
+    trackEvent(req, { type: 'job_view', jobId: job.id, metadata: { blogPostId: req.query.vb_blog || '' } }).catch(() => {});
 
     const meta = generateMeta(
       `${job.jobRole} at ${job.companyName}`,
       `${job.jobRole} job at ${job.companyName} in ${job.workLocation}. ${(job.description || '').substring(0, 160)}`
     );
-    const jobSchema = generateJobSchema(job);
-    const jobSchemaJson = JSON.stringify(jobSchema).replace(/</g, '\\u003c');
+    const expiryDate = toSafeDate(job.expiresAt || job.validThrough || job.expiryDate);
+    const statusValue = String(job.status || job.jobStatus || '').toLowerCase();
+    const jobIsExpired = ['expired', 'closed', 'inactive', 'archived', 'deleted'].includes(statusValue) ||
+      Boolean(expiryDate && expiryDate.getTime() < Date.now());
+    const jobSchema = jobIsExpired ? null : generateJobSchema(job);
+    const jobSchemaJson = jobSchema ? JSON.stringify(jobSchema).replace(/</g, '\\u003c') : null;
     const breadcrumbSchema = generateBreadcrumbSchema([
       { name: 'Home', url: '/' },
       { name: 'Jobs', url: '/jobs' },
@@ -1215,6 +1369,7 @@ try {
       jobSchema: jobSchemaJson,
       breadcrumbSchema: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c'),
       currentPath: `/job/${req.params.id}`,
+      noIndex: jobIsExpired,
       admin: req.session.admin || null
     });
   } catch (error) {
@@ -1229,10 +1384,15 @@ try {
 
 app.get('/blog', async (req, res) => {
   try {
-    const { category } = req.query;
-    let posts = await getBlogPosts();
-    if (category) {
-      posts = posts.filter(p => p.category === category);
+    const { category, tag } = req.query;
+    let posts = (await getBlogPosts()).filter(isBlogPublished);
+    if (category) posts = posts.filter(p => p.category === category);
+    if (tag) {
+      const wantedTag = String(tag).trim().toLowerCase();
+      posts = posts.filter(p => {
+        const tags = Array.isArray(p.tags) ? p.tags : String(p.tags || '').split(',');
+        return tags.some(value => String(value).trim().toLowerCase() === wantedTag);
+      });
     }
     const meta = generateMeta(
       'BPO Blog',
@@ -1243,6 +1403,7 @@ app.get('/blog', async (req, res) => {
       posts,
       categories,
       selectedCategory: category || '',
+      selectedTag: tag || '',
       meta,
       currentPath: '/blog',
       admin: req.session.admin || null,
@@ -1272,12 +1433,22 @@ app.get('/blog/:slug', async (req, res) => {
       });
     }
     const post = { id: snapshot.docs[0].id, ...snapshot.docs[0].data() };
+    if (!isBlogPublished(post) && !req.session.admin) {
+      return res.status(404).render('404', { meta: generateMeta('Blog Not Found'), admin: null });
+    }
     const meta = generateMeta(post.title, post.excerpt || post.title.substring(0, 160));
 
-    const allPosts = await getBlogPosts();
-    const relatedPosts = allPosts
-      .filter(p => p.id !== post.id && p.category === post.category)
-      .slice(0, 3);
+    const [allPosts, allJobs] = await Promise.all([getBlogPosts(), getAllJobs()]);
+    const selectedPostIds = normaliseIdList(post.relatedPostIds, 8);
+    const selectedJobIds = normaliseIdList(post.relatedJobIds, 12);
+    const relatedPosts = selectedPostIds
+      .map(id => allPosts.find(item => item.id === id))
+      .filter(item => item && isBlogPublished(item) && item.slug)
+      .slice(0, 8);
+    const relatedJobs = selectedJobIds
+      .map(id => allJobs.find(item => item.id === id))
+      .filter(isJobLinkable)
+      .slice(0, 12);
 
         updateDoc(doc(db, 'blogPosts', post.id), { views: increment(1) }).catch(e => {
   console.error('Blog view increment failed:', e.message);
@@ -1285,13 +1456,19 @@ app.get('/blog/:slug', async (req, res) => {
     // Log view event (fire-and-forget)
     trackEvent(req, { type: 'blog_view', postId: post.id }).catch(() => {});
 
+    post.content = sanitizeHtml(post.content || '');
+    const faqs = parseBlogFaqs(post.faqs);
     const blogSchema = generateBlogSchema(post);
+    const faqSchema = generateFaqSchema(faqs);
     const readTime = getReadingTime(post.content);
 
     res.render('blog-post', {
       post: post,
       relatedPosts: relatedPosts,
+      relatedJobs: relatedJobs,
       blogSchema: JSON.stringify(blogSchema).replace(/</g, '\\u003c'),
+      faqSchema: faqSchema ? JSON.stringify(faqSchema).replace(/</g, '\\u003c') : null,
+      faqs,
       readTime: readTime,
       meta,
       currentPath: `/blog/${req.params.slug}`,
@@ -1692,8 +1869,8 @@ app.get('/admin-login', (req, res) => {
 
 app.post('/admin-login', (req, res) => {
   const { email, password } = req.body;
-  const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@verifiedbpo.in';
-  const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+  const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
+  const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
   if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
     req.session.admin = { email };
     req.flash('success', 'Logged in successfully');
@@ -1707,8 +1884,8 @@ app.post('/admin-login', (req, res) => {
 app.post('/api/admin-login', async (req, res) => {
   try {
     const { email, password } = req.body;
-    const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@verifiedbpo.in';
-    const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
+    const ADMIN_EMAIL = process.env.ADMIN_EMAIL;
+    const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
     if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
       req.session.admin = { email };
       return res.json({ success: true, message: 'Login successful!' });
@@ -1881,13 +2058,14 @@ app.get('/admin/analytics/blog', requireAdmin, async (req, res) => {
     ]);
 
     const topBlog = posts.map(p => {
-      const m = metrics[p.id] || { views: 0, share: 0 };
+      const m = metrics[p.id] || { views: 0, share: 0, jobClicks: 0, jobViews: 0, call: 0, whatsapp: 0, email: 0, apply: 0, totalHrClicks: 0 };
       return {
         id: p.id, title: p.title, category: p.category, slug: p.slug,
-        views: m.views, share: m.share, totalClicks: m.share
+        views: m.views, share: m.share, jobClicks: m.jobClicks, jobViews: m.jobViews,
+        call: m.call, whatsapp: m.whatsapp, email: m.email, apply: m.apply, totalHrClicks: m.totalHrClicks
       };
-    }).filter(p => p.views > 0 || p.share > 0)
-      .sort((a, b) => (b.views - a.views) || (b.share - a.share));
+    }).filter(p => p.views > 0 || p.share > 0 || p.jobClicks > 0 || p.jobViews > 0 || p.totalHrClicks > 0)
+      .sort((a, b) => (b.totalHrClicks - a.totalHrClicks) || (b.jobClicks - a.jobClicks) || (b.views - a.views));
 
     res.render('admin-analytics', {
       admin: req.session.admin,
@@ -1901,6 +2079,25 @@ app.get('/admin/analytics/blog', requireAdmin, async (req, res) => {
   } catch (error) {
     console.error('Analytics blog error:', error);
     res.status(500).render('error', { message: 'Error loading blog analytics', admin: req.session.admin });
+  }
+});
+
+app.get('/admin/analytics/blog.csv', requireAdmin, async (req, res) => {
+  try {
+    const range = parseDateRange(req.query);
+    const [metrics, posts] = await Promise.all([getBlogMetricsFromEvents(range.from, range.to), getBlogPosts()]);
+    const rows = [['Article', 'Views', 'Shares', 'Job card clicks', 'Job detail views from blog', 'Call HR clicks', 'WhatsApp HR clicks', 'Email HR clicks', 'Apply clicks', 'Total HR clicks']];
+    posts.forEach(post => {
+      const m = metrics[post.id] || {};
+      rows.push([post.title || '', m.views || 0, m.share || 0, m.jobClicks || 0, m.jobViews || 0, m.call || 0, m.whatsapp || 0, m.email || 0, m.apply || 0, m.totalHrClicks || 0]);
+    });
+    const csv = rows.map(row => row.map(value => { const raw = String(value ?? ''); const safe = /^[=+\-@\t\r]/.test(raw) ? String.fromCharCode(39) + raw : raw; return '"' + safe.replace(/"/g, '""') + '"'; }).join(',')).join('\r\n');
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename=verifiedbpo-blog-analytics-${range.from}-to-${range.to}.csv`);
+    res.send('\uFEFF' + csv);
+  } catch (error) {
+    console.error('Blog analytics CSV error:', error.message);
+    res.status(500).send('Unable to export blog analytics');
   }
 });
 
@@ -2034,23 +2231,42 @@ app.get('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
 
 app.get('/admin/blog', requireAdmin, async (req, res) => {
   try {
-    const { search } = req.query;
+    const { search, status, category } = req.query;
     let posts = await getBlogPosts();
     if (search) {
-      const searchLower = search.toLowerCase();
+      const searchLower = String(search).toLowerCase();
       posts = posts.filter(post =>
         post.title?.toLowerCase().includes(searchLower) ||
-        post.category?.toLowerCase().includes(searchLower)
+        post.category?.toLowerCase().includes(searchLower) ||
+        post.targetLocation?.toLowerCase().includes(searchLower) ||
+        post.targetRole?.toLowerCase().includes(searchLower)
       );
     }
-    res.render('admin-blog', { posts, admin: req.session.admin, search: search || '' });
+    if (status && ['draft', 'published', 'archived'].includes(status)) {
+      posts = posts.filter(post => normaliseBlogStatus(post.status, 'published') === status);
+    }
+    if (category) posts = posts.filter(post => post.category === category);
+    res.render('admin-blog', {
+      posts, admin: req.session.admin, search: search || '',
+      selectedStatus: status || '', selectedCategory: category || ''
+    });
   } catch (error) {
-    res.render('admin-blog', { posts: [], admin: req.session.admin, error: 'Error loading posts', search: '' });
+    console.error('Admin blog list error:', error);
+    res.render('admin-blog', {
+      posts: [], admin: req.session.admin, error: 'Error loading posts',
+      search: '', selectedStatus: '', selectedCategory: ''
+    });
   }
 });
 
-app.get('/admin/blog/add', requireAdmin, (req, res) => {
-  res.render('admin-add-blog', { admin: req.session.admin });
+app.get('/admin/blog/add', requireAdmin, async (req, res) => {
+  try {
+    const options = await getBlogEditorOptions();
+    res.render('admin-add-blog', { ...options, admin: req.session.admin });
+  } catch (error) {
+    console.error('Blog editor options error:', error);
+    res.render('admin-add-blog', { jobOptions: [], postOptions: [], admin: req.session.admin });
+  }
 });
 
 app.get('/admin/blog/edit/:id', requireAdmin, async (req, res) => {
@@ -2058,8 +2274,13 @@ app.get('/admin/blog/edit/:id', requireAdmin, async (req, res) => {
     const docSnap = await getDoc(doc(db, 'blogPosts', req.params.id));
     if (!docSnap.exists()) return res.status(404).render('error', { message: 'Post not found' });
     const post = { id: docSnap.id, ...docSnap.data() };
-    res.render('admin-edit-blog', { post, admin: req.session.admin });
+    // Normalise legacy scalar/string values before the EJS multi-select checks membership.
+    post.relatedJobIds = normaliseIdList(post.relatedJobIds, 12);
+    post.relatedPostIds = normaliseIdList(post.relatedPostIds, 8);
+    const options = await getBlogEditorOptions(post.id);
+    res.render('admin-edit-blog', { post, ...options, admin: req.session.admin });
   } catch (error) {
+    console.error('Blog edit load error:', error);
     res.status(500).render('error', { message: 'Error loading post' });
   }
 });
@@ -2324,8 +2545,22 @@ app.post('/admin/walkins/bulk-verify', requireAdmin, async (req, res) => {
 // --- BLOG ---
 app.post('/admin/blog/add', requireAdmin, upload.single('featuredImage'), async (req, res) => {
   try {
-    const data = req.body;
-    data.slug = slugify(data.title, { lower: true });
+    const data = normaliseEditorialFields({ ...req.body });
+    data.content = sanitizeHtml(prepareBlogContent(data.content || ''));
+    data.faqs = parseBlogFaqs(data.faqsText);
+    delete data.faqsText;
+    data.featuredImageAlt = String(data.featuredImageAlt || '').trim().slice(0, 180);
+    const suppliedImageUrl = String(data.featuredImageUrl || '').trim();
+    delete data.featuredImageUrl;
+    if (suppliedImageUrl) {
+      let parsedImageUrl;
+      try { parsedImageUrl = new URL(suppliedImageUrl); } catch (_) { throw new Error('Featured image URL must be a valid HTTPS URL.'); }
+      if (parsedImageUrl.protocol !== 'https:') throw new Error('Featured image URL must use HTTPS.');
+      data.featuredImage = parsedImageUrl.toString();
+    }
+    data.slug = slugify(data.title || '', { lower: true, strict: true });
+    if (!data.slug) throw new Error('A valid title is required to create a blog URL.');
+    data.status = normaliseBlogStatus(data.status, 'draft');
     data.createdAt = new Date();
     data.updatedAt = new Date();
     data.views = 0;
@@ -2346,8 +2581,30 @@ app.post('/admin/blog/add', requireAdmin, upload.single('featuredImage'), async 
 app.post('/admin/blog/edit/:id', requireAdmin, upload.single('featuredImage'), async (req, res) => {
   try {
     const id = req.params.id;
-    const data = req.body;
-    data.slug = slugify(data.title, { lower: true });
+    const existing = await getDoc(doc(db, 'blogPosts', id));
+    if (!existing.exists()) {
+      req.flash('error', 'Blog post not found');
+      return res.redirect('/admin/blog');
+    }
+    const data = normaliseEditorialFields({ ...req.body });
+    data.content = sanitizeHtml(prepareBlogContent(data.content || ''));
+    data.faqs = parseBlogFaqs(data.faqsText);
+    delete data.faqsText;
+    data.featuredImageAlt = String(data.featuredImageAlt || '').trim().slice(0, 180);
+    const suppliedImageUrl = String(data.featuredImageUrl || '').trim();
+    delete data.featuredImageUrl;
+    const oldImage = existing.data().featuredImage || '';
+    if (suppliedImageUrl) {
+      let parsedImageUrl;
+      try { parsedImageUrl = new URL(suppliedImageUrl); } catch (_) { throw new Error('Featured image URL must be a valid HTTPS URL.'); }
+      if (parsedImageUrl.protocol !== 'https:') throw new Error('Featured image URL must use HTTPS.');
+      data.featuredImage = parsedImageUrl.toString();
+    } else {
+      data.featuredImage = oldImage;
+    }
+    // Preserve the live URL when an editor changes the article title.
+    data.slug = existing.data().slug || slugify(data.title || '', { lower: true, strict: true });
+    data.status = normaliseBlogStatus(data.status, existing.data().status || 'published');
     data.updatedAt = new Date();
     if (req.file) {
       data.featuredImage = '/uploads/' + req.file.filename;
@@ -2473,9 +2730,9 @@ app.post('/admin/request-indexing', requireAdmin, async (req, res) => {
 // ===== SITEMAP (CACHED) =====
 app.get('/sitemap.xml', async (req, res) => {
   try {
-        const baseUrl = process.env.SITE_URL || 'https://www.verifiedbpo.com';
+        const baseUrl = (process.env.SITE_URL || 'https://www.verifiedbpo.com').replace(/\/+$/, '');
     // v2 key forces old cache to be ignored â€” ensures new city/category URLs appear
-    const SITEMAP_KEY = 'sitemap_xml_v2';
+    const SITEMAP_KEY = 'sitemap_xml_v4';
 
     const cached = cache.get(SITEMAP_KEY);
     if (cached) {
@@ -2498,8 +2755,9 @@ app.get('/sitemap.xml', async (req, res) => {
       fetchWithTimeout(getCompanies(), [], 2000)
     ]);
 
-    const safeJobs = Array.isArray(jobs) ? jobs : [];
-    const safePosts = Array.isArray(posts) ? posts : [];
+    // Keep expired/closed vacancies out of the XML sitemap.
+    const safeJobs = Array.isArray(jobs) ? jobs.filter(isJobLinkable) : [];
+    const safePosts = Array.isArray(posts) ? posts.filter(isBlogPublished).filter(p => p.slug) : [];
     const safeWalkins = Array.isArray(walkins) ? walkins : [];
     const safeCompanies = Array.isArray(companies) ? companies : [];
 
@@ -2517,24 +2775,23 @@ app.get('/sitemap.xml', async (req, res) => {
         loc: `${baseUrl}/job/${job.id}`,
         changefreq: 'weekly',
         priority: 0.8,
-        lastmod: toSafeISODate(job.timestamp)
+        lastmod: toSafeISODate(job.updatedAt || job.timestamp)
       });
     });
 
-        safePosts.slice(0, 100).forEach(post => {
+        safePosts.filter(isBlogPublished).forEach(post => {
       urls.push({
         loc: `${baseUrl}/blog/${post.slug}`,
         changefreq: 'weekly',
         priority: 0.7,
-        lastmod: toSafeISODate(post.updatedAt)
+        lastmod: toSafeISODate(post.updatedAt || post.createdAt)
       });
     });
     safeWalkins.forEach(w => {
       urls.push({
         loc: `${baseUrl}/walk-in/${w.slug}`,
         changefreq: 'daily',
-        priority: 0.8,
-        lastmod: new Date().toISOString().split('T')[0]
+        priority: 0.8
       });
     });
 
@@ -2569,7 +2826,7 @@ app.get('/sitemap.xml', async (req, res) => {
     const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url>
-    <loc>${u.loc}</loc>
+    <loc>${escapeXml(u.loc)}</loc>
     ${u.lastmod ? `<lastmod>${u.lastmod}</lastmod>` : ''}
     <changefreq>${u.changefreq}</changefreq>
     <priority>${u.priority}</priority>
@@ -2605,11 +2862,11 @@ app.get('/llms.txt', (req, res) => {
   const today = new Date().toISOString().split('T')[0];
   const content = `# VerifiedBPO
 
-> India's trusted job portal for verified BPO opportunities. Direct HR contact, no middlemen, 100% free.
+> A BPO-focused job board covering opportunities in India, with an emphasis on Mumbai Metropolitan Region.
 
 ## About
 
-VerifiedBPO connects BPO job seekers in India directly with verified HR contacts. Every job listing includes direct HR phone, WhatsApp, or email. No registration fees, no scams.
+VerifiedBPO publishes BPO vacancy and walk-in information. Contact methods and eligibility vary by listing; candidates should review each vacancy and verify details with the employer. No login is required to browse listings.
 
 ## Key Pages
 
@@ -2653,7 +2910,6 @@ Disallow: /admin-login
 Disallow: /api/
 Disallow: /admin/
 Sitemap: ${baseUrl}/sitemap.xml
-Host: ${baseUrl}
 
 # LLM-friendly index
 # See: ${baseUrl}/llms.txt`);
@@ -2739,10 +2995,17 @@ app.post('/api/track-event', async (req, res) => {
   try {
     const { type, jobId, walkinId, postId, action, metadata } = req.body || {};
     if (!type) return res.status(400).json({ success: false, message: 'type required' });
-    // Validate type allowlist
     const allowedTypes = ['job_view', 'job_click', 'walkin_view', 'walkin_click', 'blog_view', 'blog_click', 'search'];
+    const allowedActions = {
+      job_click: ['whatsapp', 'whatsapp_group', 'call', 'email', 'apply', 'share'],
+      walkin_click: ['whatsapp', 'call', 'email', 'calendar', 'share'],
+      blog_click: ['share', 'job_card'],
+      search: ['submit']
+    };
     if (!allowedTypes.includes(type)) return res.status(400).json({ success: false });
-    trackEvent(req, { type, jobId, walkinId, postId, action, metadata }).catch(() => {});
+    if (action && (!allowedActions[type] || !allowedActions[type].includes(action))) return res.status(400).json({ success: false, message: 'Invalid action' });
+    const cleanId = value => typeof value === 'string' && value.length <= 160 ? value : undefined;
+    trackEvent(req, { type, jobId: cleanId(jobId), walkinId: cleanId(walkinId), postId: cleanId(postId), action, metadata }).catch(() => {});
     res.json({ success: true });
   } catch (error) {
     res.status(500).json({ success: false });

@@ -78,13 +78,16 @@
         <div class="blog-grid" id="blogGrid">
           <% posts.forEach(function(post) { %>
             <div class="blog-card" data-category="<%= post.category || 'General' %>">
-              <% if (post.featuredImage) { %>
+              <% if (post.featuredImage) { const imageSrc = /^https:\/\//i.test(post.featuredImage) ? post.featuredImage : (post.featuredImage.startsWith('/') ? post.featuredImage : '/' + post.featuredImage.replace(/^\.\//, '')); %>
                 <div class="blog-card-image">
-                  <img src="<%= post.featuredImage %>" alt="<%= post.title %>" loading="lazy">
+                  <img src="<%= imageSrc %>" alt="<%= post.featuredImageAlt || post.title %>" loading="lazy" decoding="async" onerror="this.closest('.blog-card-image').classList.add('blog-card-image--broken');this.remove();">
                 </div>
               <% } else { %>
-                <div class="blog-card-icon">
-                  <i class="fas fa-<%= post.category === 'Interview' ? 'handshake' : post.category === 'Salary' ? 'rupee-sign' : post.category === 'Career' ? 'briefcase' : 'newspaper' %>"></i>
+                <div class="blog-card-image blog-card-image--fallback" role="img" aria-label="<%= post.category || 'Career' %> article cover">
+                  <span class="fallback-orbit fallback-orbit-one"></span>
+                  <span class="fallback-orbit fallback-orbit-two"></span>
+                  <span class="fallback-icon"><i class="fas fa-<%= post.category === 'Interview' ? 'headset' : post.category === 'Salary' ? 'wallet' : post.category === 'Career' ? 'briefcase' : 'newspaper' %>"></i></span>
+                  <span class="fallback-label">VERIFIEDBPO • CAREER GUIDE</span>
                 </div>
               <% } %>
               <div class="blog-card-content">
@@ -660,5 +663,53 @@
       padding: 12px 24px;
       font-size: 15px;
     }
+  }
+
+  /* ===== VerifiedBPO editorial refresh ===== */
+  .blog-hero {
+    background: linear-gradient(118deg, #071b3b 0%, #0b3f78 58%, #0967bd 100%);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 22px;
+    padding: 54px 36px;
+    margin: 28px 0 26px;
+    box-shadow: 0 18px 48px rgba(8, 38, 78, .16);
+  }
+  .blog-hero h1 { color: #fff; letter-spacing: -.8px; font-size: clamp(30px, 4vw, 44px); }
+  .blog-hero .hero-subtitle { color: rgba(255,255,255,.82); max-width: 620px; margin: 10px auto 0; }
+  .blog-hero .hero-stats-mini { margin-top: 28px; }
+  .blog-hero .stat-number { color: #fff; }
+  .blog-hero .stat-label { color: rgba(255,255,255,.68); }
+  .blog-categories { margin: 0 0 22px; }
+  .categories-scroll { gap: 10px; }
+  .category-btn { border: 1px solid #dbe5f1; background: #fff; color: #334155; padding: 10px 18px; border-radius: 999px; font-weight: 650; }
+  .category-btn.active, .category-btn:hover { background: #075db5; border-color: #075db5; color: #fff; }
+  .blog-grid { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 26px; }
+  .blog-card { border: 1px solid #e3eaf3; border-radius: 16px; box-shadow: 0 5px 20px rgba(15, 35, 65, .055); transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease; }
+  .blog-card:hover { transform: translateY(-5px); border-color: #b8d5f4; box-shadow: 0 18px 38px rgba(15, 55, 100, .13); }
+  .blog-card-image { height: auto; aspect-ratio: 16 / 9; position: relative; }
+  .blog-card-image img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .blog-card-content { padding: 21px 22px 22px; }
+  .blog-meta { margin-bottom: 14px; }
+  .blog-category { background: #eaf3ff; color: #0757a5; padding: 5px 10px; border-radius: 5px; font-size: 10px; letter-spacing: .7px; }
+  .blog-date { color: #8492a6; font-weight: 550; }
+  .blog-card-content h3 { font-size: 19px; line-height: 1.38; letter-spacing: -.2px; margin-bottom: 10px; }
+  .blog-excerpt { color: #64748b; line-height: 1.65; font-size: 13.5px; }
+  .blog-footer { border-top: 1px solid #edf1f6; padding-top: 13px; }
+  .blog-read-more { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; color: #075db5; text-decoration: none; font-size: 13px; }
+  .blog-read-more:hover { gap: 12px; }
+  .blog-card-image--fallback { display: flex; align-items: center; justify-content: center; overflow: hidden; background: linear-gradient(125deg, #08234b 0%, #075db5 62%, #3b91df 100%); color: #fff; }
+  .fallback-icon { position: relative; z-index: 2; width: 76px; height: 76px; display: grid; place-items: center; border: 1px solid rgba(255,255,255,.35); border-radius: 22px; background: rgba(255,255,255,.12); font-size: 30px; box-shadow: 0 12px 28px rgba(0,0,0,.12); }
+  .fallback-label { position: absolute; z-index: 2; bottom: 15px; left: 18px; color: rgba(255,255,255,.78); font-size: 9px; letter-spacing: 1.5px; font-weight: 800; }
+  .fallback-orbit { position: absolute; border: 1px solid rgba(255,255,255,.16); border-radius: 50%; }
+  .fallback-orbit-one { width: 240px; height: 240px; right: -70px; top: -130px; }
+  .fallback-orbit-two { width: 180px; height: 180px; left: -75px; bottom: -115px; }
+  @media (max-width: 768px) {
+    .blog-hero { padding: 38px 22px; border-radius: 16px; }
+    .blog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+    .blog-card-content { padding: 16px; }
+  }
+  @media (max-width: 560px) {
+    .blog-grid { grid-template-columns: 1fr; }
+    .blog-card-image { aspect-ratio: 16 / 9; }
   }
 </style>

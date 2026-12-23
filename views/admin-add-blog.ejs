@@ -47,7 +47,7 @@
     <h1>✍️ Write Blog Post</h1>
     <p class="subtitle">Create a new blog post with full SEO optimization</p>
 
-    <form method="POST" action="/admin/blog/add">
+    <form method="POST" action="/admin/blog/add" enctype="multipart/form-data">
       <div class="form-grid">
 
         <!-- ===== CONTENT SECTION ===== -->
@@ -74,6 +74,16 @@
         </div>
 
         <div class="form-group">
+          <label>Publication status</label>
+          <select name="status">
+            <option value="draft" selected>Draft — not public</option>
+            <option value="review">Ready for editorial review</option>
+            <option value="published">Publish publicly</option>
+          </select>
+          <div class="help-text">New articles are drafts unless you explicitly publish them.</div>
+        </div>
+
+        <div class="form-group">
           <label>Author</label>
           <input type="text" name="author" placeholder="e.g., VerifiedBPO Team" value="VerifiedBPO Team">
         </div>
@@ -88,8 +98,120 @@
         <!-- Content -->
         <div class="form-group full-width">
           <label>Content <span class="required">*</span></label>
-          <textarea name="content" required rows="14" placeholder="Write your blog post content here... Use headings, lists, and paragraphs." id="blogContent"></textarea>
-          <div class="help-text">HTML tags are allowed. Use <strong>h2</strong> and <strong>h3</strong> for subheadings.</div>
+          <textarea name="content" required rows="14" placeholder="Write in Markdown or HTML. Headings, bold text, links, numbered lists and bullet lists are converted automatically." id="blogContent"></textarea>
+          <div class="help-text">Markdown is supported automatically: use # / ## / ### for headings, **bold**, *italic*, - for lists, and [link text](URL). HTML is also accepted and safely sanitized.</div>
+        </div>
+
+        <!-- ===== EDITORIAL TARGETING & INTERNAL LINKS ===== -->
+        <div class="form-group full-width section-divider">
+          <div class="section-title"><i class="fas fa-link"></i> Editorial Details & Internal Links</div>
+          <div class="help-text">Use specific, verified context. Curate links to the most relevant live vacancies and supporting articles only.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Content type</label>
+          <select name="contentType">
+            <% const contentTypeValue = '' ; %>
+            <option value="">Select content type</option>
+            <% ['Local Job Corridor','Role / Eligibility Guide','Salary Guide','Interview Guide','Company Hiring Update','Candidate Advice'].forEach(v => { %>
+              <option value="<%= v %>" <%= contentTypeValue === v ? 'selected' : '' %>><%= v %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Target location / corridor</label>
+          <input type="text" name="targetLocation" maxlength="100" value="" placeholder="e.g. Airoli / Ghansoli">
+        </div>
+        <div class="form-group">
+          <label>Target role</label>
+          <input type="text" name="targetRole" maxlength="100" value="" placeholder="e.g. International Voice">
+        </div>
+        <div class="form-group">
+          <label>Eligibility segment</label>
+          <input type="text" name="targetEligibility" maxlength="160" value="" placeholder="e.g. HSC / 12th pass freshers">
+        </div>
+        <div class="form-group">
+          <label>Process type</label>
+          <select name="processType">
+            <% const processValue = '' ; %>
+            <option value="">Not specified</option>
+            <% ['Voice','Non-Voice','Semi-Voice','Chat','Email','Back Office','Domestic','International'].forEach(v => { %>
+              <option value="<%= v %>" <%= processValue === v ? 'selected' : '' %>><%= v %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Salary context (verified only)</label>
+          <input type="text" name="salaryContext" maxlength="100" value="" placeholder="e.g. ₹15,000–₹22,000 in-hand">
+        </div>
+        <div class="form-group">
+          <label>Shift context</label>
+          <input type="text" name="shiftContext" maxlength="80" value="" placeholder="e.g. Day shift">
+        </div>
+        <div class="form-group">
+          <label>Experience context</label>
+          <input type="text" name="experienceContext" maxlength="80" value="" placeholder="e.g. Freshers / 1+ year">
+        </div>
+        <div class="form-group">
+          <label>Last verified date</label>
+          <input type="date" name="verificationDate" value="">
+          <div class="help-text">Set only after checking the underlying vacancy or source.</div>
+        </div>
+        <div class="form-group">
+          <label>Author bio</label>
+          <textarea name="authorBio" rows="3" maxlength="500" placeholder="Short factual author bio"></textarea>
+        </div>
+        <div class="form-group">
+          <label>Reviewed by</label>
+          <input type="text" name="reviewer" maxlength="120" value="" placeholder="Editor / verifier name">
+        </div>
+        <div class="form-group">
+          <label>Source name</label>
+          <input type="text" name="sourceName" maxlength="120" value="" placeholder="Employer / official source">
+        </div>
+        <div class="form-group">
+          <label>Source URL</label>
+          <input type="url" name="sourceUrl" maxlength="500" value="" placeholder="https://...">
+        </div>
+        <div class="form-group full-width">
+          <label>Link to relevant live job pages</label>
+          <select name="relatedJobIds" multiple size="7" style="width:100%; min-height:150px;">
+            <% (jobOptions || []).forEach(function(item) { %>
+              <option value="<%= item.id %>" <%= false ? 'selected' : '' %>><%= item.label %></option>
+            <% }); %>
+          </select>
+          <div class="help-text">Select up to 12 specific vacancies. Only relevant, currently linkable jobs are offered; links are rechecked when the article is displayed.</div>
+        </div>
+        <div class="form-group full-width">
+          <label>Link to supporting articles</label>
+          <select name="relatedPostIds" multiple size="6" style="width:100%; min-height:130px;">
+            <% (postOptions || []).forEach(function(item) { %>
+              <option value="<%= item.id %>" <%= false ? 'selected' : '' %>><%= item.title %></option>
+            <% }); %>
+          </select>
+          <div class="help-text">Select up to 8 published articles that genuinely extend this topic.</div>
+        </div>
+
+        <!-- FAQs for article readers and structured data -->
+        <div class="form-group full-width">
+          <label>Frequently asked questions (optional)</label>
+          <textarea name="faqsText" rows="6" placeholder="Question? | Answer&#10;Another question? | Its answer"><% /* FAQs are entered as plain text when creating a post. */ %></textarea>
+          <div class="help-text">One FAQ per line, formatted as Question | Answer. Only add questions answered in the article. Maximum 15.</div>
+        </div>
+
+        <!-- Featured image -->
+        <div class="form-group full-width">
+          <label>Featured image</label>
+          <input type="file" name="featuredImage" accept="image/jpeg,image/png,image/webp,image/gif">
+          <div class="help-text">Upload a JPG, PNG, WebP or GIF (max 5 MB), or paste a public HTTPS image URL below.</div>
+          <label for="featuredImageUrl">Or use an image URL</label>
+          <input type="url" id="featuredImageUrl" name="featuredImageUrl" placeholder="https://example.com/your-blog-cover.webp">
+          <div id="blogImagePreviewWrap" hidden><img id="blogImagePreview" alt="Featured image preview" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:10px;margin-top:12px"></div>
+          <div class="help-text">Maximum 5 MB. Use a relevant, licensed image.</div>
+        </div>
+        <div class="form-group full-width">
+          <label>Featured image alt text</label>
+          <input type="text" name="featuredImageAlt" maxlength="180" placeholder="Describe the image for accessibility">
         </div>
 
         <!-- ===== SEO SECTION ===== -->
@@ -144,6 +266,27 @@
 
     const titleInput = document.getElementById('blogTitle');
     const slugInput = document.getElementById('blogSlug');
+    const imageFile = document.querySelector('input[name="featuredImage"]');
+    const imageUrl = document.getElementById('featuredImageUrl');
+    const previewWrap = document.getElementById('blogImagePreviewWrap');
+    const previewImage = document.getElementById('blogImagePreview');
+    let objectUrl = null;
+    function showImagePreview(src) {
+      if (!src || !previewWrap || !previewImage) return;
+      previewImage.onload = () => { previewWrap.hidden = false; };
+      previewImage.onerror = () => { previewWrap.hidden = true; };
+      previewImage.src = src;
+    }
+    if (imageFile) imageFile.addEventListener('change', () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      const file = imageFile.files && imageFile.files[0];
+      if (file) { objectUrl = URL.createObjectURL(file); if (imageUrl) imageUrl.value = ''; showImagePreview(objectUrl); }
+    });
+    if (imageUrl) imageUrl.addEventListener('input', () => {
+      if (imageFile) imageFile.value = '';
+      if (imageUrl.value.trim()) showImagePreview(imageUrl.value.trim());
+      else if (previewWrap) previewWrap.hidden = true;
+    });
 
     if (titleInput && slugInput) {
       titleInput.addEventListener('input', function() {

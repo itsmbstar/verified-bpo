@@ -85,7 +85,7 @@
       <!-- ===== HEADER ===== -->
       <div class="an-header">
         <div>
-          <h1>📊 <%= _pageTitle %></h1>
+          <div class="vb-page-eyebrow">PERFORMANCE / REPORTING</div><h1><%= _pageTitle %></h1>
           <p class="an-subtitle"><%= _pageDesc %></p>
         </div>
         <div class="an-header-actions">
@@ -451,7 +451,12 @@
       <% } else if (_tab === 'blog') {
         const totalViews = _topBlog.reduce((s, p) => s + _num(p.views), 0);
         const totalShares = _topBlog.reduce((s, p) => s + _num(p.share), 0);
-        const avgConv = totalViews > 0 ? ((totalShares / totalViews) * 100).toFixed(1) : '—';
+        const totalJobClicks = _topBlog.reduce((s, p) => s + _num(p.jobClicks), 0);
+        const totalJobViews = _topBlog.reduce((s, p) => s + _num(p.jobViews), 0);
+        const totalHrClicks = _topBlog.reduce((s, p) => s + _num(p.totalHrClicks), 0);
+        const totalWhatsapp = _topBlog.reduce((s, p) => s + _num(p.whatsapp), 0);
+        const totalCall = _topBlog.reduce((s, p) => s + _num(p.call), 0);
+        const avgConv = totalViews > 0 ? ((totalJobClicks / totalViews) * 100).toFixed(1) : '—';
       %>
         <div class="summary-row">
           <div class="summary-card">
@@ -459,20 +464,25 @@
             <span class="summary-value"><%= totalViews.toLocaleString('en-IN') %></span>
           </div>
           <div class="summary-card">
-            <span class="summary-label">Total Shares</span>
-            <span class="summary-value"><%= totalShares.toLocaleString('en-IN') %></span>
+            <span class="summary-label">Job Card Clicks</span>
+            <span class="summary-value"><%= totalJobClicks.toLocaleString('en-IN') %></span>
           </div>
           <div class="summary-card">
-            <span class="summary-label">Avg. Share Rate</span>
+            <span class="summary-label">Job Detail Visits from Blogs</span>
+            <span class="summary-value"><%= totalJobViews.toLocaleString('en-IN') %></span>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">HR Contact Clicks</span>
+            <span class="summary-value"><%= totalHrClicks.toLocaleString('en-IN') %></span>
+            <small>WhatsApp <%= totalWhatsapp %> · Call <%= totalCall %></small>
+          </div>
+          <div class="summary-card">
+            <span class="summary-label">Job Click Rate</span>
             <span class="summary-value"><%= avgConv %><%= avgConv !== '—' ? '%' : '' %></span>
-          </div>
-          <div class="summary-card">
-            <span class="summary-label">Posts with Traffic</span>
-            <span class="summary-value"><%= _topBlog.length %></span>
           </div>
         </div>
 
-        <h2 class="an-section-title">Blog Performance <span class="an-range-tag"><%= _fmtDate(_range.from) %> – <%= _fmtDate(_range.to) %></span></h2>
+        <div class="an-section-heading-row"><h2 class="an-section-title">Blog Performance <span class="an-range-tag"><%= _fmtDate(_range.from) %> – <%= _fmtDate(_range.to) %></span></h2><a class="btn btn-secondary btn-sm" href="/admin/analytics/blog.csv<%= _qs %>"><i class="fas fa-download"></i> Export CSV</a></div>
         <% if (_topBlog.length > 0) { %>
           <div class="an-table-wrap">
             <table class="an-table">
@@ -482,7 +492,11 @@
                   <th>Post</th>
                   <th>Views</th>
                   <th>Shares</th>
-                  <th>Share Rate</th>
+                  <th>Job Card Clicks</th>
+                  <th>Job Visits</th>
+                  <th>Call HR</th>
+                  <th>WhatsApp HR</th>
+                  <th>HR Clicks</th>
                   <th></th>
                 </tr>
               </thead>
@@ -495,8 +509,12 @@
                       <div class="an-sub"><%= p.category || 'General' %></div>
                     </td>
                     <td class="an-num"><%= _num(p.views) %></td>
-                    <td class="an-num an-strong"><%= _num(p.share) %></td>
-                    <td class="an-num"><%= _convRate(p.share, p.views) %></td>
+                    <td class="an-num"><%= _num(p.share) %></td>
+                    <td class="an-num an-strong"><%= _num(p.jobClicks) %></td>
+                    <td class="an-num"><%= _num(p.jobViews) %></td>
+                    <td class="an-num"><%= _num(p.call) %></td>
+                    <td class="an-num"><%= _num(p.whatsapp) %></td>
+                    <td class="an-num an-strong"><%= _num(p.totalHrClicks) %></td>
                     <td><a href="/admin/blog/edit/<%= p.id %>" class="an-action" title="Edit">✏️</a></td>
                   </tr>
                 <% }) %>
@@ -506,7 +524,7 @@
         <% } else { %>
           <div class="an-empty">
             <i class="fas fa-newspaper"></i>
-            <p>No blog activity in this date range</p>
+            <p>No blog or conversion activity in this date range</p>
             <small>Try a wider range or write more posts</small>
           </div>
         <% } %>
