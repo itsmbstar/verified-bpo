@@ -36,7 +36,7 @@
     return String(content).replace(/<[^>]*>/g, '').split(/\s+/).filter(Boolean).length;
   };
 
-  // Simple SEO score (0-100) — based on presence of key fields
+  // Editorial readiness score (0-100) — checks useful content signals, not ranking factors
   const seoScore = (post) => {
     let score = 0;
     if (post.title) score += 15;
@@ -45,9 +45,14 @@
     if (post.seoDescription && post.seoDescription.length >= 100 && post.seoDescription.length <= 160) score += 20;
     else if (post.excerpt && post.excerpt.length >= 100) score += 15;
     else if (post.excerpt) score += 8;
-    if (post.seoKeywords) score += 10;
-    if (post.featuredImage) score += 15;
     if (post.category) score += 5;
+    if (post.targetLocation || post.targetRole || post.targetEligibility) score += 10;
+    if (post.relatedJobIds && post.relatedJobIds.length) score += 10;
+    if (post.relatedPostIds && post.relatedPostIds.length) score += 5;
+    if (post.faqs && post.faqs.length) score += 5;
+    if (post.verificationDate || post.sourceUrl || post.sourceName) score += 10;
+    if (post.authorBio || post.reviewer) score += 5;
+    if (post.featuredImage && post.featuredImageAlt) score += 10;
     const wc = wordCount(post.content);
     if (wc >= 800) score += 15;
     else if (wc >= 500) score += 10;
@@ -78,7 +83,7 @@
       <div class="jobs-header">
         <div>
           <h1>Manage Blog <span class="count-badge"><%= safePosts.length %></span></h1>
-          <p class="jobs-subtitle">Track performance, edit, or bulk-delete blog posts</p>
+          <p class="jobs-subtitle">Manage drafts, published articles, editorial checks and internal links</p>
         </div>
         <div class="jobs-header-actions">
           <a href="/admin/analytics/blog" class="btn btn-secondary">📊 Analytics</a>
@@ -92,9 +97,22 @@
           <i class="fas fa-search"></i>
           <input type="text" name="search" value="<%= typeof search !== 'undefined' && search ? search : '' %>" placeholder="Search by title or category..." class="filter-input">
         </div>
-        <button type="submit" class="btn btn-primary btn-sm">Search</button>
-        <% if (typeof search !== 'undefined' && search) { %>
-          <a href="/admin/blog" class="btn btn-secondary btn-sm">Clear</a>
+        <select name="status" class="filter-input" aria-label="Filter by publication status">
+          <option value="">All statuses</option>
+          <option value="draft" <%= selectedStatus === 'draft' ? 'selected' : '' %>>Draft</option>
+          <option value="review" <%= selectedStatus === 'review' ? 'selected' : '' %>>In review</option>
+          <option value="published" <%= selectedStatus === 'published' ? 'selected' : '' %>>Published</option>
+          <option value="archived" <%= selectedStatus === 'archived' ? 'selected' : '' %>>Archived</option>
+        </select>
+        <select name="category" class="filter-input" aria-label="Filter by category">
+          <option value="">All categories</option>
+          <% [...new Set(safePosts.map(post => post.category).filter(Boolean))].sort().forEach(function(category) { %>
+            <option value="<%= category %>" <%= selectedCategory === category ? 'selected' : '' %>><%= category %></option>
+          <% }); %>
+        </select>
+        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+        <% if ((typeof search !== 'undefined' && search) || selectedStatus || selectedCategory) { %>
+          <a href="/admin/blog" class="btn btn-secondary btn-sm">Clear filters</a>
         <% } %>
         <a href="/blog" target="_blank" class="btn btn-secondary btn-sm">View Public</a>
       </form>
@@ -109,12 +127,13 @@
                   <input type="checkbox" id="selectAll" title="Select all">
                 </th>
                 <th class="sortable" data-sort="text" data-col="0">Title <i class="fas fa-sort"></i></th>
-                <th class="sortable" data-sort="text" data-col="1">Category <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="text" data-col="1">Status <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="text" data-col="2">Category <i class="fas fa-sort"></i></th>
                 <th class="sortable" data-sort="text" data-col="2">Author <i class="fas fa-sort"></i></th>
                 <th class="sortable" data-sort="num" data-col="3">Views <i class="fas fa-sort"></i></th>
                 <th class="sortable" data-sort="num" data-col="4">Shares <i class="fas fa-sort"></i></th>
                 <th class="sortable" data-sort="num" data-col="5">Read <i class="fas fa-sort"></i></th>
-                <th class="sortable" data-sort="num" data-col="6">SEO <i class="fas fa-sort"></i></th>
+                <th class="sortable" data-sort="num" data-col="6">Readiness <i class="fas fa-sort"></i></th>
                 <th class="sortable" data-sort="date" data-col="7">Published <i class="fas fa-sort"></i></th>
                 <th class="th-actions">Actions</th>
               </tr>
@@ -141,12 +160,16 @@
                     <input type="checkbox" class="row-checkbox" value="<%= post.id %>" data-title="<%= post.title %>">
                   </td>
                   <td>
+                    <% if (post.featuredImage) { const imageSrc = /^https:\/\//i.test(post.featuredImage) ? post.featuredImage : (post.featuredImage.startsWith('/') ? post.featuredImage : '/' + post.featuredImage.replace(/^\.\//, '')); %>
+                      <img src="<%= imageSrc %>" alt="<%= post.featuredImageAlt || post.title %>" loading="lazy" style="width:76px;height:52px;object-fit:cover;border-radius:7px;display:block;margin-bottom:7px" onerror="this.style.display='none'">
+                    <% } %>
                     <a href="/blog/<%= post.slug %>" target="_blank" class="job-link"><%= post.title %></a>
                     <div class="row-sub">
                       <% if (post.featuredImage) { %>🖼️ Featured<% } else { %><span class="muted-sub">No image</span><% } %>
                       · <%= wordCount(post.content) %> words
                     </div>
                   </td>
+                  <td class="td-muted"><span class="status-badge status-<%= post.status || 'published' %>"><%= post.status || 'published' %></span></td>
                   <td class="td-muted"><%= post.category || '—' %></td>
                   <td class="td-muted"><%= post.author || 'VerifiedBPO Team' %></td>
                   <td class="td-num"><%= post.views || 0 %></td>

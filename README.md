@@ -30,9 +30,8 @@ npm start
 ## 🔐 Admin Access
 
 **URL:** http://localhost:3000/admin-login  
-**Email:** admin@verifiedbpo.com  
-**Password:** admin123  
-
+**Email:** mbstar change it 
+**Password:** Admin login credentials must be configured securely using environment variables. Never commit real credentials to Git.
 ⚠️ **Change password immediately in .env file**
 
 ---
@@ -155,8 +154,8 @@ PORT=3000
 SESSION_SECRET=random-string-here
 ENCRYPTION_KEY=random-encryption-key
 
-ADMIN_EMAIL=admin@verifiedbpo.in
-ADMIN_PASSWORD=admin123
+ADMIN_EMAIL=mbstar removed it 
+ADMIN_PASSWORD=Admin login credentials must be configured securely using environment variables. Never commit real credentials to Git.
 ```
 
 ### Step 3: Install & Run
@@ -383,8 +382,8 @@ verifiedbpo-pro-final/
 5. Restart server
 
 **Default Credentials:**
-- Email: admin@verifiedbpo.in
-- Password: admin123
+- Email: choose your 
+- Password: Admin login credentials must be configured securely using environment variables. Never commit real credentials to Git.
 
 **Change immediately after first login!**
 

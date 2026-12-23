@@ -1,3 +1,31 @@
+<% if (admin) { %>
+<aside class="vb-admin-sidebar" aria-label="Admin navigation">
+  <a class="vb-admin-brand" href="/admin"><span class="vb-brand-mark">V</span><span><strong>VerifiedBPO</strong><small>ADMIN WORKSPACE</small></span></a>
+  <div class="vb-admin-nav-label">WORKSPACE</div>
+  <a class="vb-admin-link <%= currentPath === '/admin' ? 'is-active' : '' %>" href="/admin"><i class="fas fa-grid-2"></i> Overview</a>
+  <a class="vb-admin-link <%= currentPath && currentPath.startsWith('/admin/jobs') ? 'is-active' : '' %>" href="/admin/jobs"><i class="fas fa-briefcase"></i> Jobs</a>
+  <a class="vb-admin-link <%= currentPath && currentPath.startsWith('/admin/blog') ? 'is-active' : '' %>" href="/admin/blog"><i class="fas fa-newspaper"></i> Blog & Content</a>
+  <a class="vb-admin-link <%= currentPath && currentPath.startsWith('/admin/walkins') ? 'is-active' : '' %>" href="/admin/walkins"><i class="fas fa-calendar-check"></i> Walk-ins</a>
+  <a class="vb-admin-link <%= currentPath && currentPath.startsWith('/admin/messages') ? 'is-active' : '' %>" href="/admin/messages"><i class="fas fa-inbox"></i> Messages</a>
+  <div class="vb-admin-nav-label">PERFORMANCE</div>
+  <a class="vb-admin-link <%= currentPath && currentPath.startsWith('/admin/analytics') && !currentPath.includes('/jobs') && !currentPath.includes('/blog') ? 'is-active' : '' %>" href="/admin/analytics"><i class="fas fa-chart-line"></i> Analytics overview</a>
+  <a class="vb-admin-link" href="/admin/analytics/jobs"><i class="fas fa-chart-column"></i> Job performance</a>
+  <a class="vb-admin-link" href="/admin/analytics/blog"><i class="fas fa-chart-pie"></i> Blog conversions</a>
+  <a class="vb-admin-link" href="/admin/analytics/sources"><i class="fas fa-globe"></i> Traffic sources</a>
+  <div class="vb-admin-sidebar-bottom">
+    <a class="vb-admin-link" href="/" target="_blank" rel="noopener"><i class="fas fa-arrow-up-right-from-square"></i> View website</a>
+    <a class="vb-admin-link vb-admin-logout" href="/admin-logout"><i class="fas fa-right-from-bracket"></i> Sign out</a>
+  </div>
+</aside>
+<div class="vb-admin-mobilebar"><a href="/admin" class="vb-admin-mobilebrand">VerifiedBPO <span>ADMIN</span></a><button type="button" id="vbAdminMenuToggle" aria-label="Toggle admin menu"><i class="fas fa-bars"></i></button></div>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  document.body.classList.add('vb-admin-body');
+  var t=document.getElementById('vbAdminMenuToggle'),s=document.querySelector('.vb-admin-sidebar');
+  if(t&&s)t.addEventListener('click',function(){s.classList.toggle('is-open');});
+});
+</script>
+<% } else { %>
 <nav class="navbar" role="navigation" aria-label="Main navigation">
     <div class="navbar-content">
         <a href="/" class="logo" aria-label="VerifiedBPO Home">
@@ -215,4 +243,4 @@
             }
         });
     });
-</script>
+</script><% } %>

@@ -48,7 +48,7 @@
     <h1>✏️ Edit Blog Post</h1>
     <p class="subtitle">Update the blog post content</p>
 
-    <form method="POST" action="/admin/blog/edit/<%= post.id %>">
+    <form method="POST" action="/admin/blog/edit/<%= post.id %>" enctype="multipart/form-data">
       <div class="form-grid">
 
         <!-- ===== CONTENT SECTION ===== -->
@@ -60,7 +60,7 @@
         <div class="form-group full-width">
           <label>Title <span class="required">*</span></label>
           <input type="text" name="title" required value="<%= post.title %>" id="blogTitle">
-          <div class="help-text">This will also generate the slug automatically</div>
+          <div class="help-text">The existing public URL is preserved when you edit the title</div>
         </div>
 
         <!-- Category & Author -->
@@ -71,6 +71,16 @@
             <option value="Salary" <%= post.category === 'Salary' ? 'selected' : '' %>>Salary</option>
             <option value="Interview" <%= post.category === 'Interview' ? 'selected' : '' %>>Interview</option>
             <option value="Tips" <%= post.category === 'Tips' ? 'selected' : '' %>>Tips</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label>Publication status</label>
+          <select name="status">
+            <option value="draft" <%= post.status === 'draft' ? 'selected' : '' %>>Draft — not public</option>
+            <option value="review" <%= post.status === 'review' ? 'selected' : '' %>>In editorial review</option>
+            <option value="published" <%= (!post.status || post.status === 'published') ? 'selected' : '' %>>Published</option>
+            <option value="archived" <%= post.status === 'archived' ? 'selected' : '' %>>Archived</option>
           </select>
         </div>
 
@@ -93,6 +103,120 @@
           <div class="help-text">HTML tags are allowed. Use headings, lists, and paragraphs.</div>
         </div>
 
+        <!-- ===== EDITORIAL TARGETING & INTERNAL LINKS ===== -->
+        <div class="form-group full-width section-divider">
+          <div class="section-title"><i class="fas fa-link"></i> Editorial Details & Internal Links</div>
+          <div class="help-text">Use specific, verified context. Curate links to the most relevant live vacancies and supporting articles only.</div>
+        </div>
+
+        <div class="form-group">
+          <label>Content type</label>
+          <select name="contentType">
+            <% const contentTypeValue = post.contentType || '' ; %>
+            <option value="">Select content type</option>
+            <% ['Local Job Corridor','Role / Eligibility Guide','Salary Guide','Interview Guide','Company Hiring Update','Candidate Advice'].forEach(v => { %>
+              <option value="<%= v %>" <%= contentTypeValue === v ? 'selected' : '' %>><%= v %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Target location / corridor</label>
+          <input type="text" name="targetLocation" maxlength="100" value="<%= post.targetLocation || '' %>" placeholder="e.g. Airoli / Ghansoli">
+        </div>
+        <div class="form-group">
+          <label>Target role</label>
+          <input type="text" name="targetRole" maxlength="100" value="<%= post.targetRole || '' %>" placeholder="e.g. International Voice">
+        </div>
+        <div class="form-group">
+          <label>Eligibility segment</label>
+          <input type="text" name="targetEligibility" maxlength="160" value="<%= post.targetEligibility || '' %>" placeholder="e.g. HSC / 12th pass freshers">
+        </div>
+        <div class="form-group">
+          <label>Process type</label>
+          <select name="processType">
+            <% const processValue = post.processType || '' ; %>
+            <option value="">Not specified</option>
+            <% ['Voice','Non-Voice','Semi-Voice','Chat','Email','Back Office','Domestic','International'].forEach(v => { %>
+              <option value="<%= v %>" <%= processValue === v ? 'selected' : '' %>><%= v %></option>
+            <% }); %>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Salary context (verified only)</label>
+          <input type="text" name="salaryContext" maxlength="100" value="<%= post.salaryContext || '' %>" placeholder="e.g. ₹15,000–₹22,000 in-hand">
+        </div>
+        <div class="form-group">
+          <label>Shift context</label>
+          <input type="text" name="shiftContext" maxlength="80" value="<%= post.shiftContext || '' %>" placeholder="e.g. Day shift">
+        </div>
+        <div class="form-group">
+          <label>Experience context</label>
+          <input type="text" name="experienceContext" maxlength="80" value="<%= post.experienceContext || '' %>" placeholder="e.g. Freshers / 1+ year">
+        </div>
+        <div class="form-group">
+          <label>Last verified date</label>
+          <input type="date" name="verificationDate" value="<%= post.verificationDate || '' %>">
+          <div class="help-text">Set only after checking the underlying vacancy or source.</div>
+        </div>
+        <div class="form-group">
+          <label>Author bio</label>
+          <textarea name="authorBio" rows="3" maxlength="500" placeholder="Short factual author bio"><%= post.authorBio || '' %></textarea>
+        </div>
+        <div class="form-group">
+          <label>Reviewed by</label>
+          <input type="text" name="reviewer" maxlength="120" value="<%= post.reviewer || '' %>" placeholder="Editor / verifier name">
+        </div>
+        <div class="form-group">
+          <label>Source name</label>
+          <input type="text" name="sourceName" maxlength="120" value="<%= post.sourceName || '' %>" placeholder="Employer / official source">
+        </div>
+        <div class="form-group">
+          <label>Source URL</label>
+          <input type="url" name="sourceUrl" maxlength="500" value="<%= post.sourceUrl || '' %>" placeholder="https://...">
+        </div>
+        <div class="form-group full-width">
+          <label>Link to relevant live job pages</label>
+          <select name="relatedJobIds" multiple size="7" style="width:100%; min-height:150px;">
+            <% (jobOptions || []).forEach(function(item) { %>
+              <option value="<%= item.id %>" <%= (post.relatedJobIds || []).includes(item.id) ? 'selected' : '' %>><%= item.label %></option>
+            <% }); %>
+          </select>
+          <div class="help-text">Select up to 12 specific vacancies. Only relevant, currently linkable jobs are offered; links are rechecked when the article is displayed.</div>
+        </div>
+        <div class="form-group full-width">
+          <label>Link to supporting articles</label>
+          <select name="relatedPostIds" multiple size="6" style="width:100%; min-height:130px;">
+            <% (postOptions || []).forEach(function(item) { %>
+              <option value="<%= item.id %>" <%= (post.relatedPostIds || []).includes(item.id) ? 'selected' : '' %>><%= item.title %></option>
+            <% }); %>
+          </select>
+          <div class="help-text">Select up to 8 published articles that genuinely extend this topic.</div>
+        </div>
+
+        <!-- FAQs for article readers and structured data -->
+        <div class="form-group full-width">
+          <label>Frequently asked questions (optional)</label>
+          <textarea name="faqsText" rows="6" placeholder="Question? | Answer&#10;Another question? | Its answer"><% if (post && post.faqs) { %><%= post.faqs.map(f => `${f.question} | ${f.answer}`).join('\n') %><% } %></textarea>
+          <div class="help-text">One FAQ per line, formatted as Question | Answer. Only add questions answered in the article. Maximum 15.</div>
+        </div>
+
+        <!-- Featured image -->
+        <div class="form-group full-width">
+          <label>Replace featured image</label>
+          <input type="file" name="featuredImage" accept="image/jpeg,image/png,image/webp,image/gif">
+          <div class="help-text">Upload a replacement (max 5 MB), or paste a public HTTPS image URL. Leave both empty to keep the current image.</div>
+          <label for="featuredImageUrl">Or replace with an image URL</label>
+          <input type="url" id="featuredImageUrl" name="featuredImageUrl" placeholder="https://example.com/your-blog-cover.webp">
+          <% if (post.featuredImage) { const currentImageSrc = /^https:\/\//i.test(post.featuredImage) ? post.featuredImage : (post.featuredImage.startsWith('/') ? post.featuredImage : '/' + post.featuredImage.replace(/^\.\//, '')); %>
+          <p class="help-text">Current featured image:</p><img src="<%= currentImageSrc %>" alt="<%= post.featuredImageAlt || post.title %>" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:10px" onerror="this.alt='Current image could not be loaded';this.style.display='none'">
+          <% } %>
+          <div id="blogImagePreviewWrap" hidden><img id="blogImagePreview" alt="New featured image preview" style="display:block;max-width:100%;max-height:240px;object-fit:contain;border-radius:10px;margin-top:12px"></div>
+        </div>
+        <div class="form-group full-width">
+          <label>Featured image alt text</label>
+          <input type="text" name="featuredImageAlt" maxlength="180" value="<%= post.featuredImageAlt || '' %>">
+        </div>
+
         <!-- ===== SEO SECTION ===== -->
         <div class="form-group full-width section-divider">
           <div class="section-title"><i class="fas fa-search"></i> SEO Settings</div>
@@ -109,7 +233,7 @@
         <div class="form-group">
           <label>Slug</label>
           <input type="text" id="blogSlug" value="<%= post.slug %>" readonly style="background:#f1f5f9; cursor:not-allowed;">
-          <div class="help-text">Auto‑generated from the title</div>
+          <div class="help-text">Stable URL — editing the title will not change this address</div>
         </div>
 
         <!-- Meta Description -->
@@ -138,23 +262,30 @@
 </div>
 
 <%- include('partials/footer') %>
-
 <script>
-  (function() {
-    'use strict';
-
-    const titleInput = document.getElementById('blogTitle');
-    const slugInput = document.getElementById('blogSlug');
-
-    if (titleInput && slugInput) {
-      titleInput.addEventListener('input', function() {
-        const slug = this.value
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, '-')
-          .replace(/^-+|-+$/g, '');
-        slugInput.value = slug;
-      });
-    }
-
-  })();
+(function () {
+  const fileInput = document.querySelector('input[name="featuredImage"]');
+  const urlInput = document.getElementById('featuredImageUrl');
+  const wrap = document.getElementById('blogImagePreviewWrap');
+  const image = document.getElementById('blogImagePreview');
+  let objectUrl = null;
+  function preview(src) {
+    if (!src || !wrap || !image) return;
+    image.onload = () => { wrap.hidden = false; };
+    image.onerror = () => { wrap.hidden = true; };
+    image.src = src;
+  }
+  if (fileInput) fileInput.addEventListener('change', () => {
+    if (objectUrl) URL.revokeObjectURL(objectUrl);
+    const file = fileInput.files && fileInput.files[0];
+    if (file) { objectUrl = URL.createObjectURL(file); if (urlInput) urlInput.value = ''; preview(objectUrl); }
+  });
+  if (urlInput) urlInput.addEventListener('input', () => {
+    if (fileInput) fileInput.value = '';
+    if (urlInput.value.trim()) preview(urlInput.value.trim());
+    else if (wrap) wrap.hidden = true;
+  });
+})();
 </script>
+
+
