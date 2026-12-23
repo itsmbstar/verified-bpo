@@ -91,6 +91,7 @@
         <div class="an-header-actions">
           <a href="/admin" class="btn btn-secondary btn-sm">← Dashboard</a>
           <a href="/admin/jobs" class="btn btn-secondary btn-sm">Manage Jobs</a>
+          <a href="/admin/analytics/export.xls?tab=<%= _tab %>&amp;from=<%= encodeURIComponent(_range.from) %>&amp;to=<%= encodeURIComponent(_range.to) %>" class="btn btn-primary btn-sm"><i class="fas fa-file-excel"></i> Download Excel</a>
         </div>
       </div>
 
