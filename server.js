@@ -2082,6 +2082,46 @@ app.get('/admin/analytics/blog', requireAdmin, async (req, res) => {
   }
 });
 
+app.get('/admin/analytics/export.xls', requireAdmin, async (req, res) => {
+  try {
+    const tab = ['overview', 'jobs', 'walkins', 'blog', 'sources'].includes(req.query.tab) ? req.query.tab : 'overview';
+    const range = tab === 'overview' ? { from: getDateKey(-6), to: getDateKey(0) } : parseDateRange(req.query);
+    const esc = (value) => {
+      const raw = value == null ? '' : String(value);
+      const safe = /^[=+\-@\t\r]/.test(raw) ? "'" + raw : raw;
+      return safe.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    };
+    const cell = (value) => '<td>' + esc(value) + '</td>';
+    const makeTable = (headers, rows) => '<table border="1"><thead><tr>' + headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' + rows.map(row => '<tr>' + row.map(cell).join('') + '</tr>').join('') + '</tbody></table>';
+    let title = 'Overview', headers = [], rows = [], extraTables = '';
+    if (tab === 'overview') {
+      const [todayStats, yesterdayStats, trend, sources, topJobs] = await Promise.all([getRollup(getDateKey(0)), getRollup(getDateKey(-1)), getWeekTrend(), getTopSourcesFromEvents(range.from, range.to), getTopJobsFromEvents(range.from, range.to, 100)]);
+      title = 'Analytics Overview'; headers = ['Metric', 'Today', 'Yesterday'];
+      rows = [['Job Views', todayStats.views, yesterdayStats.views], ['WhatsApp Clicks', todayStats.whatsapp, yesterdayStats.whatsapp], ['Call Clicks', todayStats.call, yesterdayStats.call], ['Email Clicks', todayStats.email, yesterdayStats.email], ['Apply Clicks', todayStats.apply, yesterdayStats.apply], ['Searches', todayStats.searches, yesterdayStats.searches], ['Walk-in Views', todayStats.walkinViews, yesterdayStats.walkinViews], ['Blog Views', todayStats.blogViews, yesterdayStats.blogViews]];
+      extraTables = '<h2>Daily Trend</h2>' + makeTable(['Date', 'Job Views', 'WhatsApp', 'Call', 'Email', 'Apply', 'Clicks'], trend.map(x => [x.date, x.views, x.whatsapp, x.call, x.email, x.apply, x.clicks])) + '<h2>Top Jobs</h2>' + makeTable(['Job Role', 'Company', 'Views', 'WhatsApp', 'Call', 'Email', 'Apply', 'Clicks'], topJobs.map(x => [x.jobRole, x.companyName, x.views, x.whatsapp, x.call, x.email, x.apply, x.clicks])) + '<h2>Traffic Sources</h2>' + makeTable(['Source', 'Events'], sources.map(x => [x.source, x.count]));
+    } else if (tab === 'jobs') {
+      title = 'Job Analytics'; const [metrics, jobs] = await Promise.all([getJobMetricsFromEvents(range.from, range.to), getAllJobs()]);
+      const items = jobs.map(j => { const m = metrics[j.id] || {}; return {role:j.jobRole || '', company:j.companyName || '', location:j.workLocation || '', views:m.views || 0, whatsapp:m.whatsapp || 0, call:m.call || 0, email:m.email || 0, apply:m.apply || 0, share:m.share || 0, clicks:m.totalClicks || 0}; }).filter(x => x.views || x.clicks).sort((a,b) => b.clicks-a.clicks || b.views-a.views);
+      headers = ['Job Role','Company','Location','Views','WhatsApp','Call','Email','Apply','Share','Total Clicks']; rows = items.map(x => [x.role,x.company,x.location,x.views,x.whatsapp,x.call,x.email,x.apply,x.share,x.clicks]);
+    } else if (tab === 'walkins') {
+      title = 'Walk-in Analytics'; const [metrics, snapshot] = await Promise.all([getWalkinMetricsFromEvents(range.from, range.to), getDocs(query(collection(db, 'walkins'), orderBy('dateTimestamp', 'desc')))]);
+      const items = snapshot.docs.map(d => ({id:d.id,...d.data()})).map(w => { const m = metrics[w.id] || {}; return {title:w.title || '',company:w.companyName || '',city:w.city || '',views:m.views || 0,whatsapp:m.whatsapp || 0,call:m.call || 0,email:m.email || 0,calendar:m.calendar || 0,share:m.share || 0,clicks:m.totalClicks || 0}; }).filter(x => x.views || x.clicks).sort((a,b) => b.clicks-a.clicks || b.views-a.views);
+      headers = ['Walk-in','Company','City','Views','WhatsApp','Call','Email','Calendar','Share','Total Clicks']; rows = items.map(x => [x.title,x.company,x.city,x.views,x.whatsapp,x.call,x.email,x.calendar,x.share,x.clicks]);
+    } else if (tab === 'blog') {
+      title = 'Blog Analytics'; const [metrics, posts] = await Promise.all([getBlogMetricsFromEvents(range.from, range.to), getBlogPosts()]);
+      const items = posts.map(p => { const m = metrics[p.id] || {}; return {title:p.title || '',category:p.category || '',views:m.views || 0,shares:m.share || 0,jobClicks:m.jobClicks || 0,jobViews:m.jobViews || 0,call:m.call || 0,whatsapp:m.whatsapp || 0,email:m.email || 0,apply:m.apply || 0,hrClicks:m.totalHrClicks || 0}; }).filter(x => x.views || x.shares || x.jobClicks || x.jobViews || x.hrClicks).sort((a,b) => b.hrClicks-a.hrClicks || b.jobClicks-a.jobClicks || b.views-a.views);
+      headers = ['Article','Category','Views','Shares','Job Card Clicks','Job Detail Views','Call HR','WhatsApp HR','Email HR','Apply','Total HR Clicks']; rows = items.map(x => [x.title,x.category,x.views,x.shares,x.jobClicks,x.jobViews,x.call,x.whatsapp,x.email,x.apply,x.hrClicks]);
+    } else {
+      title = 'Traffic Sources'; const [todaySources, rangeSources] = await Promise.all([getTopSourcesFromEvents(getDateKey(0), getDateKey(0)), getTopSourcesFromEvents(range.from, range.to)]);
+      const todayMap = Object.fromEntries(todaySources.map(x => [x.source,x.count])); headers = ['Source','Events in Selected Range','Events Today']; rows = rangeSources.map(x => [x.source,x.count,todayMap[x.source] || 0]);
+    }
+    const html = '<!doctype html><html><head><meta charset="utf-8"><title>' + esc(title) + '</title></head><body><h1>VerifiedBPO - ' + esc(title) + '</h1><p>Date range: ' + esc(range.from) + ' to ' + esc(range.to) + '</p>' + makeTable(headers, rows) + extraTables + '</body></html>';
+    res.setHeader('Content-Type', 'application/vnd.ms-excel; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename=verifiedbpo-' + tab + '-analytics-' + range.from + '-to-' + range.to + '.xls');
+    res.send('\uFEFF' + html);
+  } catch (error) { console.error('Analytics Excel export error:', error.message); res.status(500).send('Unable to export analytics report'); }
+});
+
 app.get('/admin/analytics/blog.csv', requireAdmin, async (req, res) => {
   try {
     const range = parseDateRange(req.query);
