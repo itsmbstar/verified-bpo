@@ -1325,9 +1325,9 @@ app.get('/job/:id', async (req, res) => {
     }
 
     const job = { id: jobDoc.id, ...jobDoc.data() };
-    job.hrNumber = job.hrNumberEncrypted ? decryptData(job.hrNumberEncrypted) : null;
-    job.hrWhatsapp = job.hrWhatsappEncrypted ? decryptData(job.hrWhatsappEncrypted) : null;
-    job.hrEmail = job.hrEmailEncrypted ? decryptData(job.hrEmailEncrypted) : null;
+    job.hrNumber = job.hrNumberEncrypted ? decryptData(job.hrNumberEncrypted) : (job.hrNumber || null);
+    job.hrWhatsapp = job.hrWhatsappEncrypted ? decryptData(job.hrWhatsappEncrypted) : (job.hrWhatsapp || null);
+    job.hrEmail = job.hrEmailEncrypted ? decryptData(job.hrEmailEncrypted) : (job.hrEmail || null);
 
     // Page views never renew vacancies; expiry changes require HR re-verification.
     updateDoc(doc(db, 'jobs', req.params.id), { views: increment(1) }).catch(e => {
@@ -2260,9 +2260,9 @@ app.get('/admin/jobs/edit/:id', requireAdmin, async (req, res) => {
     const docSnap = await getDoc(doc(db, 'jobs', req.params.id));
     if (!docSnap.exists()) return res.status(404).render('error', { message: 'Job not found' });
     const job = { id: docSnap.id, ...docSnap.data() };
-    job.hrNumber = job.hrNumberEncrypted ? decryptData(job.hrNumberEncrypted) : '';
-    job.hrWhatsapp = job.hrWhatsappEncrypted ? decryptData(job.hrWhatsappEncrypted) : '';
-    job.hrEmail = job.hrEmailEncrypted ? decryptData(job.hrEmailEncrypted) : '';
+    job.hrNumber = job.hrNumberEncrypted ? decryptData(job.hrNumberEncrypted) : (job.hrNumber || '');
+    job.hrWhatsapp = job.hrWhatsappEncrypted ? decryptData(job.hrWhatsappEncrypted) : (job.hrWhatsapp || '');
+    job.hrEmail = job.hrEmailEncrypted ? decryptData(job.hrEmailEncrypted) : (job.hrEmail || '');
     res.render('admin-edit-job', { job, admin: req.session.admin });
   } catch (error) {
     res.status(500).render('error', { message: 'Error loading job' });
