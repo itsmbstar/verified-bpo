@@ -2251,6 +2251,36 @@ app.get('/admin/jobs', requireAdmin, async (req, res) => {
   }
 });
 
+// Admin-only aggregate diagnostics for missing HR contact buttons.
+// Never returns contact values, ciphertext, or encryption secrets.
+app.get('/admin/hr-contact-diagnostics', requireAdmin, async (req, res) => {
+  try {
+    const snapshot = await getDocs(collection(db, 'jobs'));
+    const stats = {
+      totalJobs: snapshot.size,
+      phoneEncrypted: 0, phoneDecryptOk: 0, phoneDecryptFailed: 0, phoneLegacyPlain: 0,
+      whatsappEncrypted: 0, whatsappDecryptOk: 0, whatsappDecryptFailed: 0, whatsappLegacyPlain: 0
+    };
+    snapshot.docs.forEach(docSnap => {
+      const job = docSnap.data();
+      if (job.hrNumberEncrypted) {
+        stats.phoneEncrypted++;
+        if (decryptData(job.hrNumberEncrypted)) stats.phoneDecryptOk++;
+        else stats.phoneDecryptFailed++;
+      } else if (job.hrNumber) stats.phoneLegacyPlain++;
+      if (job.hrWhatsappEncrypted) {
+        stats.whatsappEncrypted++;
+        if (decryptData(job.hrWhatsappEncrypted)) stats.whatsappDecryptOk++;
+        else stats.whatsappDecryptFailed++;
+      } else if (job.hrWhatsapp) stats.whatsappLegacyPlain++;
+    });
+    res.json({ success: true, stats, note: 'Aggregate counts only; no contact details or secrets are returned.' });
+  } catch (error) {
+    console.error('HR contact diagnostics failed:', error.message);
+    res.status(500).json({ success: false, error: 'Unable to run HR contact diagnostics' });
+  }
+});
+
 app.get('/admin/jobs/add', requireAdmin, (req, res) => {
   res.render('admin-add-job', { admin: req.session.admin });
 });
