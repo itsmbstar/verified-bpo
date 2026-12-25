@@ -1,4 +1,4 @@
-const express = require('express');
+﻿const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const dotenv = require('dotenv');
@@ -181,21 +181,28 @@ function encryptData(text) {
 
 function decryptData(encryptedText) {
   if (!encryptedText) return '';
-  try {
-    const ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || 'default-encryption-key-change-this';
-    const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
-    const parts = encryptedText.split(':');
-    if (parts.length !== 2) return '';
-    const iv = Buffer.from(parts[0], 'hex');
-    const encrypted = Buffer.from(parts[1], 'hex');
-    const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
-    let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-    decrypted += decipher.final('utf8');
-    return decrypted;
-  } catch (error) {
-    console.error('Decryption error:', error);
-    return '';
+  const keys = [
+    process.env.ENCRYPTION_KEY,
+    'default-encryption-key-change-this'
+  ].filter(Boolean);
+
+  for (const ENCRYPTION_KEY of keys) {
+    try {
+      const key = crypto.scryptSync(ENCRYPTION_KEY, 'salt', 32);
+      const parts = encryptedText.split(':');
+      if (parts.length !== 2) continue;
+      const iv = Buffer.from(parts[0], 'hex');
+      const encrypted = Buffer.from(parts[1], 'hex');
+      const decipher = crypto.createDecipheriv('aes-256-cbc', key, iv);
+      let decrypted = decipher.update(encrypted, 'hex', 'utf8');
+      decrypted += decipher.final('utf8');
+      return decrypted;
+    } catch (error) {
+      // try next key
+    }
   }
+  console.error('Decryption error: no key matched');
+  return '';
 }
 
 // ===== HELPERS =====
