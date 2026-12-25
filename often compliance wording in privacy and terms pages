@@ -1,0 +1,43 @@
+warning: in the working copy of 'views/terms.ejs', LF will be replaced by CRLF the next time Git touches it
+[1mdiff --git a/views/privacy.ejs b/views/privacy.ejs[m
+[1mindex b25e885..98a3ee6 100644[m
+[1m--- a/views/privacy.ejs[m
+[1m+++ b/views/privacy.ejs[m
+[36m@@ -2,7 +2,7 @@[m
+     title: 'Privacy Policy - VerifiedBPO',[m
+     description: 'Your privacy matters. Read our privacy policy to understand how we collect, use, and protect your data.'[m
+ }) %>[m
+[31m-<%- include('navbar') %>[m
+[32m+[m[32m<%- include('partials/navbar') %>[m
+ [m
+ <div class="container content-page">[m
+     <h1>Privacy Policy</h1>[m
+[36m@@ -35,4 +35,4 @@[m
+     <p>For privacy-related questions, please <a href="/contact">contact us</a>.</p>[m
+ </div>[m
+ [m
+[31m-<%- include('footer') %>[m
+\ No newline at end of file[m
+[32m+[m[32m<%- include('partials/footer') %>[m
+\ No newline at end of file[m
+[1mdiff --git a/views/terms.ejs b/views/terms.ejs[m
+[1mindex 310b890..f6a1e75 100644[m
+[1m--- a/views/terms.ejs[m
+[1m+++ b/views/terms.ejs[m
+[36m@@ -7,7 +7,7 @@[m
+     <link rel="stylesheet" href="/css/style.css">[m
+ </head>[m
+ <body>[m
+[31m-    <%- include('navbar') %>[m
+[32m+[m[32m    <%- include('partials/navbar') %>[m
+ [m
+     <article class="content-page">[m
+         <h1>Terms & Conditions</h1>[m
+[36m@@ -45,6 +45,6 @@[m
+         <p>These terms and conditions are governed by and construed in accordance with the laws of India, and you irrevocably submit to the exclusive jurisdiction of the courts in Mumbai, Maharashtra.</p>[m
+     </article>[m
+ [m
+[31m-    <%- include('footer') %>[m
+[32m+[m[32m    <%- include('partials/footer') %>[m
+ </body>[m
+ </html>[m
